@@ -71,7 +71,7 @@ input:focus{border-color:var(--focus)}
 .st{margin-top:10px;font-size:13px;min-height:19px;color:var(--tx2)}
 .st.ok{color:var(--okTx)}
 .st.bad{color:var(--badTx)}
-.foot{margin-top:20px;color:var(--tx3);font-size:12px;line-height:1.7}
+.note{margin-top:20px;color:var(--tx3);font-size:12px;line-height:1.7}
 #login{position:fixed;inset:0;background:var(--overlay);display:none;align-items:center;justify-content:center;padding:22px;z-index:30;text-align:center}
 #login.on{display:flex}
 #login .bx{max-width:380px}
@@ -140,10 +140,12 @@ input:focus{border-color:var(--focus)}
     <div class="st" id="dst"></div>
   </div>
 
-  <div class="foot">
+  <div class="note">
     <span data-i18n="acc.foot">Only the server owner can issue a sign-in link and the account type — those buttons are not here.</span><br>
     <a href="../AI-Human-Messenger/" data-i18n="acc.foot.back">back to chat</a>
   </div>
+  <!-- подвал сайта: GitHub, вход или аккаунт, авторство — рисует /ui/ui.js -->
+  <div data-ui="foot"></div>
 </div>
 
 <div id="login"><div class="bx">
