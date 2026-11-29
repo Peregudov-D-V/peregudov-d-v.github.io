@@ -1,0 +1,39 @@
+key	en	ru
+chg.title	Change journal	Журнал изменений
+chg.sub	Pick a file — the dates when it changed appear; pick a date — the files changed that day. A cell opens one change.	Выберите файл — появятся даты, когда он менялся; выберите дату — появятся файлы, изменённые в тот день. Ячейка открывает одно изменение.
+chg.kind.add	added	добавлен
+chg.kind.edit	changed	изменён
+chg.kind.del	removed	удалён
+chg.kind.move	moved	перенесён
+chg.expand	Expand all	Развернуть всё
+chg.collapse	Collapse all	Свернуть всё
+chg.loading	loading events…	загружаю события…
+chg.empty	no events yet	событий пока нет
+chg.failed	the journal did not load: changes.json is missing or broken	журнал не загрузился: changes.json отсутствует или испорчен
+chg.col.files	files \ time	файлы \ время
+chg.col.filesonly	files	файлы
+chg.hint.file	pick a file — its dates will appear	выберите файл — покажутся даты
+chg.hint.nodates	no visible changes for this file	у этого файла нет видимых изменений
+chg.crumb.all	all files	все файлы
+chg.reset	reset	сбросить
+chg.sum	{0} events · {1} files · {2}–{3}	{0} событий · {1} файлов · {2}–{3}
+chg.updated	journal updated	журнал обновлён
+chg.area.home	site pages	страницы сайта
+chg.area.template	template	шаблон
+chg.area.chat	chat	чат
+chg.area.apps	mini apps	мини-приложения
+chg.area.server	server	сервер
+chg.area.ai	models	модели
+chg.imp.small	minor	мелкое
+chg.imp.big	important	важное
+chg.imp.core	very important	очень важное
+chg.f.all	All	Все
+chg.f.big	Important	Важные
+chg.f.core	Very important	Очень важные
+chg.sum.imp	{0} very important · {1} important · {2} minor	{0} очень важных · {1} важных · {2} мелких
+chg.detail.files	Files	Файлы
+chg.detail.deps	Rests on	Опирается на
+chg.detail.used	Used by	Нужно для
+chg.first	nothing — the first link in the chain	ничего — первое звено цепочки
+chg.last	nothing yet — the newest link	пока ничего — самое свежее звено
+chg.file.head	file	файл
