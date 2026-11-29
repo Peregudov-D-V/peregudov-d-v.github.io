@@ -12,6 +12,7 @@
   --ub-line2:#3a5a7d;     /* рамка при наведении и фокусе */
   --ub-tx:#e3e7ec;        /* текст и значки */
   --ub-tx2:#8c96a3;       /* текст «Войти» */
+  --ub-tx3:#69737f;       /* подвал: подпись, разделитель */
   --ub-ok:#3fbf7f;        /* точка «на связи» */
   --ub-bad:#c0575f;       /* точка «сервер молчит» */
   --ub-dot:#5a6470;       /* точка «неизвестно» */
@@ -22,6 +23,7 @@ html[data-theme="light"]{
   --ub-line2:#9dc0e2;
   --ub-tx:#171d25;
   --ub-tx2:#55606d;
+  --ub-tx3:#5f6b78;
   --ub-ok:#17a35c;
   --ub-bad:#c0393f;
   --ub-dot:#98a3b0;
@@ -67,6 +69,22 @@ html[data-theme="light"]{
 .ub-acc .ub-dot.on{background:var(--ub-ok);box-shadow:0 0 0 3px rgba(63,191,127,.16)}
 .ub-acc .ub-dot.off{background:var(--ub-bad);box-shadow:0 0 0 3px rgba(192,87,95,.16)}
 .ub-in{color:var(--ub-tx2);font-weight:600}
+
+/* ---------- подвал сайта (его рисует ui.js по месту data-ui="foot") ----------
+ * Один на весь сайт: строка ссылок (GitHub · вход/аккаунт) и подпись автора.
+ * Цвета — из своей палитры шапки (--ub-*), поэтому подвал одинаков на всех страницах
+ * и не зависит от палитры страницы. */
+.uifoot{display:block;margin:26px 0 0;padding-top:13px;border-top:1px solid var(--ub-line);
+  color:var(--ub-tx2);font:400 12px/1.6 -apple-system,'Segoe UI',Roboto,system-ui,sans-serif;
+  -webkit-text-size-adjust:100%}
+.uifoot:empty{display:none}
+.uifoot .uf-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 8px}
+.uifoot .uf-a{color:var(--ub-tx2);text-decoration:none;border-bottom:1px solid transparent;
+  border-radius:2px;overflow-wrap:anywhere}
+.uifoot .uf-a:hover{color:var(--ub-tx);border-bottom-color:var(--ub-line2)}
+.uifoot .uf-a:focus-visible{outline:2px solid var(--ub-line2);outline-offset:2px}
+.uifoot .uf-sep{color:var(--ub-tx3)}
+.uifoot .uf-copy{margin-top:4px;color:var(--ub-tx3)}
 
 /* ---------- свои элементы страницы (UI.add) ---------- */
 .ub-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:9px;
