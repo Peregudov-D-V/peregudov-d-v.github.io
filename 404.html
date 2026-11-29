@@ -56,8 +56,8 @@ button:hover{background:var(--acc2)}
 button:disabled{opacity:.55;cursor:default}
 .err{color:var(--badTx);font-size:13px;min-height:20px;margin:10px 0 4px}
 .ok{color:var(--okTx);font-size:13px;min-height:20px;margin:10px 0 4px}
-.foot{margin-top:14px;padding-top:13px;border-top:1px solid var(--line);color:var(--tx3);font-size:11.5px;line-height:1.6}
-.foot a{color:var(--tx3)}
+.note{margin-top:14px;color:var(--tx3);font-size:11.5px;line-height:1.6}
+.note a{color:var(--tx3)}
 .hint{color:var(--tx3);font-size:11.5px;margin-top:2px}
 </style>
 </head>
@@ -84,11 +84,13 @@ button:disabled{opacity:.55;cursor:default}
   <div class="err" id="err"></div>
   <div class="ok" id="okmsg"></div>
 
-  <div class="foot">
+  <div class="note">
     <span data-i18n="login.note.signup">Only the server owner can create accounts — there is no sign-up here.</span><br>
     <span data-i18n="login.note.off">If the server is off, this page says so: turn on the «2. Server» window on the PC.</span><br>
     <a href="#" id="forget" style="display:none" data-i18n="login.forget">forget this device</a>
   </div>
+  <!-- подвал сайта: GitHub, вход или аккаунт, авторство — рисует /ui/ui.js -->
+  <div data-ui="foot"></div>
 </div>
 
 <script>
