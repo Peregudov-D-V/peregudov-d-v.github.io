@@ -17,6 +17,7 @@
  *     data-i18n-aria, в коде — t('ключ', 'English fallback'); если таблица не загрузилась,
  *     виден английский текст из файла страницы, а не ключи;
  *   * шапка: логотип-ссылка на главную, значки темы и языка, имя вошедшего (или «Войти»);
+ *   * подвал: GitHub, вход или аккаунт, авторство — один на весь сайт;
  *   * выбор хранится в localStorage (ui.theme, ui.lang) и на сервере (data\users\<id>\prefs.json,
  *     маршруты GET|POST /__prefs) — серверные значения главнее кеша.
  *
@@ -24,13 +25,17 @@
  *     <script src="/ui/ui.js" data-i18n="/путь/к/strings.tsv"></script>
  *   и в разметке, там где нужна шапка:
  *     <div class="uibar" data-ui="bar"></div>
+ *   там, где нужен подвал сайта (в конце содержимого страницы):
+ *     <div data-ui="foot"></div>
  *   когда страница нашла сервер и токен:
  *     UI.sync(адрес, токен)
  *
  * НАСТРОЙКИ НА ТЕГЕ <script> (все необязательны)
  *     data-i18n="/…/strings.tsv"   таблица надписей этой страницы (по умолчанию strings.tsv рядом)
  *     data-home="0"                не показывать логотип-ссылку на главную
- *     data-account="0"             не показывать кнопку аккаунта
+ *     data-account="0"             не показывать кнопку аккаунта и строку входа в подвале
+ *     data-foot="0"                не показывать подвал вовсе
+ *     data-github="…"              адрес GitHub в подвале (по умолчанию — аккаунт проекта)
  *     data-home-href="/"           куда ведёт логотип
  *     data-account-href="/account/"  куда ведёт имя вошедшего
  *     data-signin-href="/accounts/"  куда ведёт «Войти»
@@ -48,6 +53,7 @@
  *     UI.t(ключ, запасной текст)                    — надпись
  *     UI.localize()                                 — перечитать разметку после правок DOM
  *     UI.refresh()                                  — перерисовать шапку (после входа/выхода)
+ *     UI.foot()                                     — перерисовать подвал (после входа/выхода)
  *     UI.online(true|false|null)                    — точка «сервер отвечает» в кнопке аккаунта
  *     UI.sync(адрес, токен)                         — взять настройки человека с сервера
  *     UI.add({...})                                 — свой элемент в шапку
@@ -71,12 +77,16 @@ var PAGE_TSV = cfg('data-i18n') || 'strings.tsv';
 var SHARED_TSV = BASE + 'strings.tsv';
 var NO_LOGO = cfg('data-home') === '0';
 var NO_ACC = cfg('data-account') === '0';
+var NO_FOOT = cfg('data-foot') === '0';
+var GITHUB = cfg('data-github') || 'https://github.com/dperegudov61';
+var CHANGES = cfg('data-changes-href') || '/changes/';
 
 var THEMES = ['dark', 'light', 'auto'];
 var KTH = 'ui.theme', KLG = 'ui.lang';
 var TK = 'door.token', UK = 'door.user', KK = 'door.key';
 var DEF_LANG = 'en';
 var SEL = '[data-ui="bar"],[data-ui="switch"]';
+var FSEL = '[data-ui="foot"]';
 
 var root = document.documentElement;
 var mqL = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
@@ -419,6 +429,89 @@ function renderBar(box) {
 function mountBars() {
   var boxes = document.querySelectorAll(SEL), i;
   for (i = 0; i < boxes.length; i++) renderBar(boxes[i]);
+  mountFeet();
+}
+
+/* ---------- подвал сайта: GitHub · вход/аккаунт · авторство ----------
+ * Один подвал на весь сайт: страница ставит только место —
+ *     <div data-ui="foot"></div>
+ * Содержимое собирается здесь, надписи — из таблицы шаблона (ui.*).
+ * data-account="0" (на теге <script> или на самом месте) убирает строку входа:
+ * на страницах входа и настроек она не нужна — там человек и так у формы. */
+function homeName() {
+  return String(HOME || '').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+}
+
+/* адрес для подписи ссылки: «dperegudov61.github.io/accounts» */
+function shortAddr(href) {
+  var s = String(href || '');
+  if (/^https?:/i.test(s)) return s.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  if (s.charAt(0) !== '/') s = '/' + s;
+  return (homeName() + s).replace(/\/+$/, '');
+}
+
+function footGh() {
+  var a = el('a', 'uf-a', 'GitHub: @dperegudov61');
+  a.href = GITHUB;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.setAttribute('data-ub', 'github');
+  return a;
+}
+
+/* журнал изменений — общая страница сайта */
+function footChg() {
+  var a = el('a', 'uf-a', t('ui.changes', 'Changes'));
+  a.href = CHANGES;
+  a.setAttribute('data-ub', 'changes');
+  a.title = t('ui.changes', 'Changes');
+  return a;
+}
+
+/* вход или аккаунт — то же состояние, что у кнопки в шапке */
+function footAcc() {
+  var a = el('a', 'uf-a');
+  a.setAttribute('data-ub', 'account');
+  if (signedIn()) {
+    // имя уже видно в шапке — в подвале не повторяем, только ссылка в настройки
+    a.href = ACCP;
+    a.textContent = t('ui.account', 'Account');
+    a.title = t('ui.account', 'Account');
+  } else {
+    a.href = SIGNP;
+    a.textContent = t('ui.signin', 'Sign in') + ': ' + shortAddr(SIGNP);
+    a.title = t('ui.signin', 'Sign in');
+  }
+  return a;
+}
+
+function renderFoot(box) {
+  if (!box) return;
+  if (!hasClass(box, 'uifoot')) box.className = (box.className ? box.className + ' ' : '') + 'uifoot';
+  box.innerHTML = '';
+  var hideAcc = NO_ACC || box.getAttribute('data-account') === '0';
+  var row = el('div', 'uf-row');
+  row.appendChild(footGh());
+  row.appendChild(el('span', 'uf-sep', '\u00B7'));
+  row.appendChild(footChg());
+  if (!hideAcc) {
+    row.appendChild(el('span', 'uf-sep', '\u00B7'));
+    row.appendChild(footAcc());
+  }
+  box.appendChild(row);
+  var c = el('div', 'uf-copy');
+  c.textContent = '\u00A9 ' + new Date().getFullYear() + ' ' + t('ui.foot.copy', 'Dmitry Peregudov');
+  box.appendChild(c);
+  box.setAttribute('data-ui-done', '1');
+}
+
+function mountFeet() {
+  if (NO_FOOT) return;
+  var boxes = document.querySelectorAll(FSEL), i;
+  for (i = 0; i < boxes.length; i++) {
+    if (boxes[i].getAttribute('data-foot') === '0') { boxes[i].innerHTML = ''; continue; }
+    renderFoot(boxes[i]);
+  }
 }
 
 /* обновление значений без пересборки: значок темы и выбранный язык */
@@ -495,7 +588,7 @@ var UI = {
   theme: theme, resolved: resolved, setTheme: setTheme,
   lang: langNow, langs: function () { return allLangs().slice(); }, setLang: setLang,
   t: t, localize: localize, apply: apply, sync: sync,
-  refresh: mountBars, online: setOnline, add: add,
+  refresh: mountBars, online: setOnline, add: add, foot: mountFeet,
   ready: function () { return tbl.ready; },
   account: { page: ACCP, signin: SIGNP },
   onChange: null, onLang: null
