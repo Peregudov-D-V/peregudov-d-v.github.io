@@ -809,7 +809,7 @@ function mkRtc(opt) {
     base = b; tok = token || ''; st = 'opening'; stats.err = '';
     if (!window.RTCPeerConnection || !tok) { st = 'failed'; stats.err = 'нет WebRTC или токена'; return Promise.resolve(false); }
 
-    return brFetch(b + '/__rtc/offer', { method: 'POST', headers: { 'Authorization': 'Bearer ' + tok } }, tOpen)
+    return brFetch(b + '/__rtc/offer?tk=' + encodeURIComponent(tok), { method: 'POST' }, tOpen)
       .then(function (r) {
         if (!r.ok || !r.json || !r.json.sdp) {
           st = 'failed'; stats.err = 'сервер не дал канал: ' + (r.status || 0);
@@ -834,7 +834,7 @@ function mkRtc(opt) {
           });
         }).then(function () {
           var body = JSON.stringify({ id: id, sdp: pc.localDescription.sdp });
-          return brFetch(b + '/__rtc/answer', { method: 'POST', headers: { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: body }, tOpen);
+          return brFetch(b + '/__rtc/answer?tk=' + encodeURIComponent(tok), { method: 'POST', body: body }, tOpen);
         }).then(function (r) {
           if (!r.ok || !(r.json && r.json.ok)) { st = 'failed'; stats.err = 'ответ не принят'; return false; }
           return new Promise(function (res) {
