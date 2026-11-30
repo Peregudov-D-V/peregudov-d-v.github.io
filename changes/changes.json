@@ -972,6 +972,28 @@
     { "p": "tools/i18n_test.js", "k": "edit", "n": "checks every page of an app", "nRu": "проверяет все страницы приложения" },
     { "p": "tools/jscheck.js", "k": "edit", "n": "checks every script of an app, including data/", "nRu": "проверяет все скрипты приложения, включая data/" }
    ]
+  },
+  {
+   "id": "two-tunnels",
+   "date": "2026-11-30",
+   "area": "server",
+   "w": "core",
+   "title": "Two tunnels at once, and one bridge picker for every page",
+   "titleRu": "Два туннеля сразу и один выбор моста на всех страницах",
+   "note": "The server window now brings up two independent tunnels at the same moment — localhost.run and serveo.net — and looks after each one separately: its own log, its own restart, its own growing pause. While one falls, the other keeps the entrance alive. Both live addresses, with the date each was made and the date it was last checked, are written to status.json, so the door always knows two ways in. The picker itself became one: the hundred-odd lines that had been copied into the chat, the admin page, the sign-in, the account settings, the home page and the mini apps now live in one place — the shared template, UI.bridges. A page asks for the fastest bridge: every address is measured at once, the quickest live one is used and remembered; on a break the page measures again and switches. And the server no longer pulls a model into memory at start — it comes on the first request, and the --warm flag brings the old behaviour back.",
+   "noteRu": "Окно сервера теперь поднимает два независимых туннеля одновременно — localhost.run и serveo.net — и присматривает за каждым отдельно: свой журнал, свой перезапуск, своя растущая пауза. Пока один падает, второй держит вход. Оба живых адреса — с датой создания и датой последней проверки — уезжают в status.json, так что у «двери» всегда два пути внутрь. Сам выбор моста стал один: те сто с лишним строк, что были скопированы в чат, админку, вход, настройки аккаунта, главную и мини-приложения, теперь лежат в одном месте — в общем шаблоне, UI.bridges. Страница просит самый быстрый мост: все адреса замеряются разом, берётся быстрейший живой и запоминается; при обрыве страница перемеряет и переключается. И сервер больше не тянет модель в память при старте — она приходит по первому запросу, а прежнее поведение возвращает флаг --warm.",
+   "depends": ["chat-online", "ui-template"],
+   "files": [
+    { "p": "webserver/tunnel.ps1", "k": "edit", "n": "two tunnels, two supervisors", "nRu": "два туннеля, два присмотра" },
+    { "p": "webserver/src/AI.Host/webui.cs", "k": "edit", "n": "no model at start, the --warm flag instead", "nRu": "модель не грузится при старте, флаг --warm" },
+    { "p": "dperegudov61.github.io/ui/ui.js", "k": "edit", "n": "UI.bridges — the single bridge picker", "nRu": "UI.bridges — единый выбор моста" },
+    { "p": "AI-Human-Messenger/index.html", "k": "edit", "n": "the chat uses the shared picker", "nRu": "чат берёт общий выбор моста" },
+    { "p": "AI-Human-Messenger/admin.html", "k": "edit", "n": "the admin page uses the shared picker", "nRu": "админка берёт общий выбор моста" },
+    { "p": "dperegudov61.github.io/accounts/index.html", "k": "edit", "n": "the sign-in uses the shared picker", "nRu": "вход берёт общий выбор моста" },
+    { "p": "dperegudov61.github.io/account/index.html", "k": "edit", "n": "the account settings use the shared picker", "nRu": "настройки аккаунта берут общий выбор моста" },
+    { "p": "dperegudov61.github.io/index.html", "k": "edit", "n": "the home page uses the shared picker", "nRu": "главная берёт общий выбор моста" },
+    { "p": "mini-apps/apps/snake/app.js", "k": "edit", "n": "the records app uses the shared picker", "nRu": "рекорды «Змейки» берут общий выбор моста" }
+   ]
   }
  ]
 }
