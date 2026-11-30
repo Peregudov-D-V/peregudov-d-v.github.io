@@ -853,8 +853,12 @@ function mkRtc(opt) {
   function attach(ch) {
     dc = ch;
     dc.onmessage = function (ev) {
+      var raw = ev.data;
+      if (typeof raw !== 'string') {
+        try { raw = new TextDecoder('utf-8').decode(new Uint8Array(raw)); } catch (e) { return; }
+      }
       var m = null;
-      try { m = JSON.parse(ev.data); } catch (e) { return; }
+      try { m = JSON.parse(raw); } catch (e) { return; }
       var w = waiting[m.i];
       if (!w) return;
       delete waiting[m.i];
