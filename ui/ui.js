@@ -608,7 +608,9 @@ var BR_MAX = 6;           // больше стольких адресов за �
 function brFetch(url, opt, ms) {
   opt = opt || {};
   var ctl = window.AbortController ? new AbortController() : null;
-  var q = fetch(url, { cache: 'no-store', headers: opt.headers || {}, signal: ctl ? ctl.signal : undefined })
+  var init = { cache: 'no-store', headers: opt.headers || {}, method: opt.method || 'GET', signal: ctl ? ctl.signal : undefined };
+  if (opt.body !== undefined && opt.body !== null) init.body = opt.body;
+  var q = fetch(url, init)
     .then(function (r) {
       return r.text().then(function (txt) {
         var j = {};
