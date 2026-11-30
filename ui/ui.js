@@ -784,7 +784,7 @@ function mkRtc(opt) {
   var tOpen = opt.openTimeout || 12000;
   var tFrame = opt.frameTimeout || 40000;   // /__events ждёт до 25 с — запас есть
   var pc = null, dc = null, base = '', tok = '', id = '', seq = 0, st = 'idle';
-  var waiting = {}, stats = { opened: 0, frames: 0, sent: 0, got: 0, err: '' };
+  var waiting = {}, stats = { opened: 0, frames: 0, sent: 0, got: 0, err: '', fails: 0, lastTry: 0 };
 
   function ready() { return !!(dc && dc.readyState === 'open'); }
   function state() { return st; }
@@ -805,6 +805,9 @@ function mkRtc(opt) {
 
   function open(b, token) {
     if (ready() && base === b && tok === token) return Promise.resolve(true);
+    // не больше трёх попыток за 10 минут: иначе страница плодит соединения и мешает сама себе
+    if (stats.fails >= 3 && Date.now() - stats.lastTry < 600000) { st = 'failed'; stats.err = 'канал не пробился, повторим позже'; return Promise.resolve(false); }
+    stats.lastTry = Date.now();
     close();
     base = b; tok = token || ''; st = 'opening'; stats.err = '';
     if (!window.RTCPeerConnection || !tok) { st = 'failed'; stats.err = 'нет WebRTC или токена'; return Promise.resolve(false); }
@@ -836,16 +839,16 @@ function mkRtc(opt) {
           var body = JSON.stringify({ id: id, sdp: pc.localDescription.sdp });
           return brFetch(b + '/__rtc/answer?tk=' + encodeURIComponent(tok), { method: 'POST', body: body }, tOpen);
         }).then(function (r) {
-          if (!r.ok || !(r.json && r.json.ok)) { st = 'failed'; stats.err = 'ответ не принят'; return false; }
+          if (!r.ok || !(r.json && r.json.ok)) { st = 'failed'; stats.fails++; stats.err = 'ответ не принят'; return false; }
           return new Promise(function (res) {
-            var t = setTimeout(function () { st = 'failed'; stats.err = 'канал не открылся'; try { close(); } catch (e) {} res(false); }, tOpen);
+            var t = setTimeout(function () { st = 'failed'; stats.fails++; stats.err = 'канал не открылся'; try { close(); } catch (e) {} res(false); }, tOpen);
             var check = setInterval(function () {
-              if (ready()) { clearInterval(check); clearTimeout(t); st = 'open'; stats.opened++; res(true); }
+              if (ready()) { clearInterval(check); clearTimeout(t); st = 'open'; stats.opened++; stats.fails = 0; res(true); }
             }, 100);
           });
         });
       })
-      .catch(function (e) { st = 'failed'; stats.err = String(e && e.message || e); return false; });
+      .catch(function (e) { st = 'failed'; stats.fails++; stats.err = String(e && e.message || e); return false; });
   }
 
   function failed(why) { stats.err = why || 'ошибка'; st = 'failed'; try { close(); } catch (e) {} }
