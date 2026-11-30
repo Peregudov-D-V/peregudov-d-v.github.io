@@ -762,6 +762,127 @@ function mkBridges(o) {
   };
 }
 
+/* ---------- прямой канал (WebRTC P2P) ----------
+ * Сначала страница и сервер договариваются обычным путём (через туннель):
+ * POST /__rtc/offer с Bearer-токеном → сервер отдаёт {id, sdp}; страница отвечает
+ * POST /__rtc/answer. После этого между браузером и ПК лежит ПРЯМОЙ канал
+ * (ICE + DTLS + SCTP), и запросы идут по нему, а не по туннелю.
+ *
+ * Безопасность: канал открывает только вошедший (без токена — 401), канал привязан
+ * к его сессии на сервере, а каждый кадр исполняется там как обычный запрос с этим
+ * токеном. У каждого человека свой канал и свой ключ DTLS.
+ *
+ *   var rtc = UI.rtc();
+ *   rtc.open(base, token).then(...)     // true — канал открыт
+ *   rtc.request('POST', '/__msg', body) // → {status, json, text} (отказ — если канала нет)
+ *   rtc.ready() / rtc.state() / rtc.close()
+ */
+function mkRtc(opt) {
+  opt = opt || {};
+  var tOpen = opt.openTimeout || 12000;
+  var tFrame = opt.frameTimeout || 40000;   // /__events ждёт до 25 с — запас есть
+  var pc = null, dc = null, base = '', tok = '', id = '', seq = 0, st = 'idle';
+  var waiting = {}, stats = { opened: 0, frames: 0, sent: 0, got: 0, err: '' };
+
+  function ready() { return !!(dc && dc.readyState === 'open'); }
+  function state() { return st; }
+
+  function close() {
+    for (var k in waiting) if (Object.prototype.hasOwnProperty.call(waiting, k)) {
+      try { clearTimeout(waiting[k].timer); waiting[k].rej(new Error('канал закрыт')); } catch (e) {}
+    }
+    waiting = {};
+    try { if (dc) dc.close(); } catch (e) {}
+    try { if (pc) pc.close(); } catch (e) {}
+    dc = null; pc = null; st = 'idle';
+  }
+
+  function timeout(ms) {
+    return new Promise(function (res) { setTimeout(function () { res(0); }, ms); });
+  }
+
+  function open(b, token) {
+    if (ready() && base === b && tok === token) return Promise.resolve(true);
+    close();
+    base = b; tok = token || ''; st = 'opening'; stats.err = '';
+    if (!window.RTCPeerConnection || !tok) { st = 'failed'; stats.err = 'нет WebRTC или токена'; return Promise.resolve(false); }
+
+    return brFetch(b + '/__rtc/offer', { method: 'POST', headers: { 'Authorization': 'Bearer ' + tok } }, tOpen)
+      .then(function (r) {
+        if (!r.ok || !r.json || !r.json.sdp) {
+          st = 'failed'; stats.err = 'сервер не дал канал: ' + (r.status || 0);
+          return false;
+        }
+        id = r.json.id || '';
+        pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] });
+        pc.ondatachannel = function (e) { attach(e.channel); };
+        pc.oniceconnectionstatechange = function () { if (pc && pc.iceConnectionState === 'failed') failed('ice failed'); };
+        return pc.setRemoteDescription({ type: 'offer', sdp: r.json.sdp }).then(function () {
+          return pc.createAnswer();
+        }).then(function (ans) {
+          return pc.setLocalDescription(ans);
+        }).then(function () {
+          // ждём сбора своих кандидатов (host + srflx), чтобы отдать их одним ответом
+          return new Promise(function (res) {
+            if (pc.iceGatheringState === 'complete') return res();
+            var done = false;
+            function fin() { if (done) return; done = true; res(); }
+            pc.onicegatheringstatechange = function () { if (pc.iceGatheringState === 'complete') fin(); };
+            timeout(3000).then(fin);
+          });
+        }).then(function () {
+          var body = JSON.stringify({ id: id, sdp: pc.localDescription.sdp });
+          return brFetch(b + '/__rtc/answer', { method: 'POST', headers: { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: body }, tOpen);
+        }).then(function (r) {
+          if (!r.ok || !(r.json && r.json.ok)) { st = 'failed'; stats.err = 'ответ не принят'; return false; }
+          return new Promise(function (res) {
+            var t = setTimeout(function () { st = 'failed'; stats.err = 'канал не открылся'; try { close(); } catch (e) {} res(false); }, tOpen);
+            var check = setInterval(function () {
+              if (ready()) { clearInterval(check); clearTimeout(t); st = 'open'; stats.opened++; res(true); }
+            }, 100);
+          });
+        });
+      })
+      .catch(function (e) { st = 'failed'; stats.err = String(e && e.message || e); return false; });
+  }
+
+  function failed(why) { stats.err = why || 'ошибка'; st = 'failed'; try { close(); } catch (e) {} }
+
+  function attach(ch) {
+    dc = ch;
+    dc.onmessage = function (ev) {
+      var m = null;
+      try { m = JSON.parse(ev.data); } catch (e) { return; }
+      var w = waiting[m.i];
+      if (!w) return;
+      delete waiting[m.i];
+      clearTimeout(w.timer);
+      stats.got++;
+      var out = { status: m.s || 0, text: m.b || '', json: {} };
+      try { out.json = m.b ? JSON.parse(m.b) : {}; } catch (e) {}
+      if (m.s >= 200 && m.s < 300) w.res(out); else w.rej(Object.assign(new Error('HTTP ' + m.s), out));
+    };
+    dc.onclose = function () { st = 'closed'; };
+    st = 'open';
+  }
+
+  // запрос по каналу: {status, json, text}; если канала нет — отказ (страница идёт обычным путём)
+  function request(method, path, body, ms) {
+    if (!ready()) return Promise.reject(new Error('канала нет'));
+    var i = ++seq;
+    stats.frames++;
+    return new Promise(function (res, rej) {
+      var t = setTimeout(function () { delete waiting[i]; rej(new Error('кадр не вернулся')); }, ms || tFrame);
+      waiting[i] = { res: res, rej: rej, timer: t };
+      var frame = JSON.stringify({ i: i, m: method || 'GET', p: path, b: body == null ? '' : body });
+      try { stats.sent += frame.length; dc.send(frame); }
+      catch (e) { clearTimeout(t); delete waiting[i]; rej(e); }
+    });
+  }
+
+  return { open: open, close: close, request: request, ready: ready, state: state, peer: function () { return pc; }, stats: function () { return stats; }, id: function () { return id; } };
+}
+
 var UI = {
   theme: theme, resolved: resolved, setTheme: setTheme,
   lang: langNow, langs: function () { return allLangs().slice(); }, setLang: setLang,
@@ -770,6 +891,7 @@ var UI = {
   ready: function () { return tbl.ready; },
   account: { page: ACCP, signin: SIGNP },
   bridges: mkBridges,        // мосты: адреса сервера, замер, выбор самого быстрого
+  rtc: mkRtc,               // прямой канал WebRTC к серверу (P2P)
   onChange: null, onLang: null
 };
 window.UI = UI;
