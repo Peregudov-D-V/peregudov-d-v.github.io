@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-11-29",
+ "updated": "2026-11-30",
  "note": "События журнала: даты сайта — из истории git, даты серверной и модельной части — по файлам на диске (в git их нет). Смысл, файлы и зависимости — вручную. Новое событие = новый объект в events (id, date, area, w, title/titleRu, note/noteRu, depends, files[].p/.k/.n/.nRu). k: add | edit | del | move. w: core (очень важное — меняет сам подход к разработке) | big (важное) | small (мелкое). depends: id событий, на которые это опирается.",
  "events": [
   {
@@ -940,6 +940,37 @@
     { "p": "mini-apps/apps/journal/index.html", "k": "edit", "n": "places for crumbs and hint", "nRu": "места под крошки и подсказку" },
     { "p": "mini-apps/apps/journal/strings.tsv", "k": "edit", "n": "labels of the choice", "nRu": "надписи выбора" },
     { "p": "docs/THEME.md", "k": "edit", "n": "how the journal behaves now", "nRu": "как теперь ведёт себя журнал" }
+   ]
+  },
+  {
+   "id": "dnd-table",
+   "date": "2026-11-30",
+   "area": "apps",
+   "w": "big",
+   "title": "D&D table: a sheet, a map and the rules on one database",
+   "titleRu": "«D&D: стол мастера»: лист, карта и правила на одной базе",
+   "note": "A new mini app for 5th edition: three sections, each on its own page (index.html, map.html, rules.html), and one database behind them. The character sheet counts modifiers, saves, skills and passive Perception from the ability scores; the map is a 20×14 square field with six kinds of ground (forest, cave, city, building, crypt, shore), textures drawn in code — no external images, so it opens from disk; tokens of players, monsters, NPCs and objects are placed with a click and dragged. The rules section is a wiki over the same data: sections, search, tables, stat blocks. Cross-links work both ways: a skill name opens its article, a monster token opens its stat block, and an article shows where it is opened from. Look: ancient writing — parchment and gold in the light theme, a night scriptorium in the dark one; other designs can be added later through the palette variables. Each page carries the site header — home, language, account — without the theme button, and keeps everything written in the browser cache: no network, no server.",
+   "noteRu": "Новое мини-приложение для 5-й редакции: три раздела — три страницы (index.html, map.html, rules.html) — и одна база под ними. Лист персонажа сам считает модификаторы, спасброски, навыки и пассивную Внимательность из характеристик; карта — клетчатое поле 20×14 с шестью видами местности (лес, пещера, город, здание, склеп, берег), текстуры рисуются кодом — внешних картинок нет, поэтому открывается и с диска; фишки игроков, чудовищ, NPC и предметов ставятся щелчком и перетаскиваются. Раздел правил — вики над теми же данными: разделы, поиск, таблицы, статблоки. Ссылки работают в обе стороны: название навыка открывает статью, фишка чудовища — его статблок, а в статье видно, откуда её открывают. Оформление — «древние письмена»: пергамент и золото в светлой теме, ночной скрипторий в тёмной; другие варианты дизайна добавляются позже через палитру. У каждой страницы — общая шапка сайта (домой, язык, вход) без кнопки темы; всё, что вписано, лежит в кеше браузера — ни сети, ни сервера.",
+   "depends": [],
+   "files": [
+    { "p": "mini-apps/apps/dnd/index.html", "k": "add", "n": "the sheet page", "nRu": "страница листа персонажа" },
+    { "p": "mini-apps/apps/dnd/map.html", "k": "add", "n": "the map page", "nRu": "страница карты" },
+    { "p": "mini-apps/apps/dnd/rules.html", "k": "add", "n": "the rules page", "nRu": "страница правил" },
+    { "p": "mini-apps/apps/dnd/app.css", "k": "add", "n": "parchment palette, squared board, wiki", "nRu": "палитра пергамента, клетчатое поле, вики" },
+    { "p": "mini-apps/apps/dnd/app.js", "k": "add", "n": "state, sections, d20 rolls", "nRu": "состояние, разделы, броски d20" },
+    { "p": "mini-apps/apps/dnd/sheet.js", "k": "add", "n": "character sheet with counted numbers", "nRu": "лист персонажа с расчётными числами" },
+    { "p": "mini-apps/apps/dnd/map.js", "k": "add", "n": "board, ground textures, tokens", "nRu": "поле, текстуры местности, фишки" },
+    { "p": "mini-apps/apps/dnd/rules.js", "k": "add", "n": "wiki: sections, search, stat blocks", "nRu": "вики: разделы, поиск, статблоки" },
+    { "p": "mini-apps/apps/dnd/data/srd.js", "k": "add", "n": "the rules database", "nRu": "база правил" },
+    { "p": "mini-apps/apps/dnd/strings.tsv", "k": "add", "n": "labels en/ru", "nRu": "надписи en/ru" },
+    { "p": "mini-apps/apps/dnd/app.json", "k": "add", "n": "passport, draft 1.0.0", "nRu": "паспорт, черновик 1.0.0" },
+    { "p": "mini-apps/apps/dnd/icon.png", "k": "add", "n": "d20 on parchment", "nRu": "d20 на пергаменте" },
+    { "p": "mini-apps/apps.json", "k": "edit", "n": "the tile on the home page", "nRu": "плитка на главной" },
+    { "p": "mini-apps/README.md", "k": "edit", "n": "the app in the list", "nRu": "приложение в списке" },
+    { "p": "tools/make_app_icons.ps1", "k": "edit", "n": "the icon is drawn by the script", "nRu": "иконку рисует скрипт" },
+    { "p": "tools/theme_test.js", "k": "edit", "n": "checks every page of an app", "nRu": "проверяет все страницы приложения" },
+    { "p": "tools/i18n_test.js", "k": "edit", "n": "checks every page of an app", "nRu": "проверяет все страницы приложения" },
+    { "p": "tools/jscheck.js", "k": "edit", "n": "checks every script of an app, including data/", "nRu": "проверяет все скрипты приложения, включая data/" }
    ]
   }
  ]
