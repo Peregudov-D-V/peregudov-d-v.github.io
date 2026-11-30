@@ -791,7 +791,7 @@ function mkRtc(opt) {
 
   function close() {
     for (var k in waiting) if (Object.prototype.hasOwnProperty.call(waiting, k)) {
-      try { clearTimeout(waiting[k].timer); waiting[k].rej(new Error('канал закрыт')); } catch (e) {}
+      try { clearTimeout(waiting[k].timer); waiting[k].rej(new Error('channel closed')); } catch (e) {}
     }
     waiting = {};
     try { if (dc) dc.close(); } catch (e) {}
@@ -806,16 +806,16 @@ function mkRtc(opt) {
   function open(b, token) {
     if (ready() && base === b && tok === token) return Promise.resolve(true);
     // не больше трёх попыток за 10 минут: иначе страница плодит соединения и мешает сама себе
-    if (stats.fails >= 3 && Date.now() - stats.lastTry < 600000) { st = 'failed'; stats.err = 'канал не пробился, повторим позже'; return Promise.resolve(false); }
+    if (stats.fails >= 3 && Date.now() - stats.lastTry < 600000) { st = 'failed'; stats.err = 'channel blocked, retry later'; return Promise.resolve(false); }
     stats.lastTry = Date.now();
     close();
     base = b; tok = token || ''; st = 'opening'; stats.err = '';
-    if (!window.RTCPeerConnection || !tok) { st = 'failed'; stats.err = 'нет WebRTC или токена'; return Promise.resolve(false); }
+    if (!window.RTCPeerConnection || !tok) { st = 'failed'; stats.err = 'no WebRTC or token'; return Promise.resolve(false); }
 
     return brFetch(b + '/__rtc/offer?tk=' + encodeURIComponent(tok), { method: 'POST' }, tOpen)
       .then(function (r) {
         if (!r.ok || !r.json || !r.json.sdp) {
-          st = 'failed'; stats.err = 'сервер не дал канал: ' + (r.status || 0);
+          st = 'failed'; stats.err = 'server gave no channel: ' + (r.status || 0);
           return false;
         }
         id = r.json.id || '';
@@ -839,9 +839,9 @@ function mkRtc(opt) {
           var body = JSON.stringify({ id: id, sdp: pc.localDescription.sdp });
           return brFetch(b + '/__rtc/answer?tk=' + encodeURIComponent(tok), { method: 'POST', body: body }, tOpen);
         }).then(function (r) {
-          if (!r.ok || !(r.json && r.json.ok)) { st = 'failed'; stats.fails++; stats.err = 'ответ не принят'; return false; }
+          if (!r.ok || !(r.json && r.json.ok)) { st = 'failed'; stats.fails++; stats.err = 'answer rejected'; return false; }
           return new Promise(function (res) {
-            var t = setTimeout(function () { st = 'failed'; stats.fails++; stats.err = 'канал не открылся'; try { close(); } catch (e) {} res(false); }, tOpen);
+            var t = setTimeout(function () { st = 'failed'; stats.fails++; stats.err = 'channel did not open'; try { close(); } catch (e) {} res(false); }, tOpen);
             var check = setInterval(function () {
               if (ready()) { clearInterval(check); clearTimeout(t); st = 'open'; stats.opened++; stats.fails = 0; res(true); }
             }, 100);
@@ -851,7 +851,7 @@ function mkRtc(opt) {
       .catch(function (e) { st = 'failed'; stats.fails++; stats.err = String(e && e.message || e); return false; });
   }
 
-  function failed(why) { stats.err = why || 'ошибка'; st = 'failed'; try { close(); } catch (e) {} }
+  function failed(why) { stats.err = why || 'error'; st = 'failed'; try { close(); } catch (e) {} }
 
   function attach(ch) {
     dc = ch;
@@ -877,11 +877,11 @@ function mkRtc(opt) {
 
   // запрос по каналу: {status, json, text}; если канала нет — отказ (страница идёт обычным путём)
   function request(method, path, body, ms) {
-    if (!ready()) return Promise.reject(new Error('канала нет'));
+    if (!ready()) return Promise.reject(new Error('no channel'));
     var i = ++seq;
     stats.frames++;
     return new Promise(function (res, rej) {
-      var t = setTimeout(function () { delete waiting[i]; rej(new Error('кадр не вернулся')); }, ms || tFrame);
+      var t = setTimeout(function () { delete waiting[i]; rej(new Error('frame did not come back')); }, ms || tFrame);
       waiting[i] = { res: res, rej: rej, timer: t };
       var frame = JSON.stringify({ i: i, m: method || 'GET', p: path, b: body == null ? '' : body });
       try { stats.sent += frame.length; dc.send(frame); }
