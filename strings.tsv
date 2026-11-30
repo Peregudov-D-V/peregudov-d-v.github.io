@@ -16,9 +16,6 @@ home.app.desc	This page installs on a phone like a normal app — with its own i
 home.install	Install on Android	Установить на Android
 home.install.hint1	Open the Chrome menu	Откройте меню Chrome
 home.install.hint2	and choose “Install app” (or “Add to Home screen”).	и выберите «Установить приложение» (или «Добавить на главный экран»).
-home.foot.login	Sign in:	Вход:
-home.foot.mid	· settings:	· настройки:
-home.foot.account	account	аккаунт
 home.state.up	server is online	сервер на связи
 home.state.down	server is not responding — turn on the PC («2. Server» window)	сервер не отвечает — включите ПК (окно «2. Сервер»)
 home.enter	Sign in	Войти
