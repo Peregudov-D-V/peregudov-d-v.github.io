@@ -677,7 +677,7 @@ function mkBridges(o) {
   var hi = o.pingPath || '/__door/hi';
   var hint = o.hint || null;      // функция → подсказка из адреса (?u=…)
   var ttl = (o.listTtl === undefined) ? BR_TTL : o.listTtl;
-  var tPing = o.pingTimeout || 6000;
+  var tPing = o.pingTimeout || 12000;   // холодный туннель (TLS через 30 кбит/с) дольше 6 с
   var inst = { cache: null, at: 0, url: '' };
 
   function hintUrl() {
