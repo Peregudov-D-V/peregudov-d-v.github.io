@@ -172,109 +172,14 @@ a{color:var(--lnk)}
       })
       .catch(function () { tm.done(); return { status: 0, ok: false, json: {} }; });
   }
-  function b64ToText(b64) {
-    var bin = atob(b64.replace(/\s/g, '')), n = bin.length, bytes = new Uint8Array(n), i;
-    for (i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
-    if (window.TextDecoder) return new TextDecoder('utf-8').decode(bytes);
-    var s = '';
-    for (i = 0; i < n; i++) s += String.fromCharCode(bytes[i]);
-    return decodeURIComponent(escape(s));
-  }
-  // api.github.com отдаёт файл в base64 (и своё поле url — его не спутать с адресом сервера)
-  function statusFrom(r) {
-    if (!r || !r.ok) return null;
-    var j = r.json || {};
-    if (typeof j.content === 'string' && j.encoding === 'base64') {
-      try { j = JSON.parse(b64ToText(j.content)); } catch (e) { return null; }
-    }
-    return (j && (typeof j.url === 'string' || j.connections)) ? j : null;
-  }
-  // В status.json лежит список мостов: connections [{url,created}]. Свежие — первыми,
-  // те, что старше STALE_MIN минут, уходят в конец: они скорее упадут.
+  // ---------- мосты: где сейчас живёт сервер ----------
+  // Общий код — в шаблоне (/ui/ui.js, UI.bridges): два туннеля, замер, выбор быстрейшего.
   var STALE_MIN = 60;
-  function connsOf(j) {
-    var out = [], arr = j && j.connections, i;
-    if (Object.prototype.toString.call(arr) === '[object Array]') {
-      for (i = 0; i < arr.length; i++) {
-        var c = arr[i] || {};
-        if (typeof c.url !== 'string' || !c.url) continue;
-        out.push({ url: c.url.replace(/\/+$/, ''), created: Date.parse(c.created || '') || 0 });
-      }
-    }
-    if (!out.length && j && typeof j.url === 'string' && j.url) {
-      out.push({ url: j.url.replace(/\/+$/, ''), created: Date.parse(j.updated || '') || 0 });
-    }
-    return out;
-  }
-  function statusList() {
-    var bust = '?v=' + Date.now();
-    var reqs = [
-      fetchJSON('status.json' + bust, null, 5000),
-      fetchJSON(RAW + bust, null, 6000),
-      fetchJSON(API, { headers: { 'Accept': 'application/vnd.github+json' } }, 6000)
-    ];
-    return Promise.all(reqs).then(function (res) {
-      var out = [], i, k, seen = {};
-      for (i = 0; i < res.length; i++) {
-        var list = connsOf(statusFrom(res[i]));
-        for (k = 0; k < list.length; k++) {
-          if (seen[list[k].url]) { if (list[k].created > seen[list[k].url].created) seen[list[k].url].created = list[k].created; continue; }
-          seen[list[k].url] = list[k];
-        }
-      }
-      for (var u in seen) if (Object.prototype.hasOwnProperty.call(seen, u)) out.push(seen[u]);
-      var mem = ls(URLKEY);
-      if (mem && !seen[mem]) out.push({ url: mem, created: 0 });
-      var now = Date.now();
-      out.sort(function (a, b) { return b.created - a.created; });
-      var fresh = out.filter(function (x) { return !x.created || (now - x.created) / 60000 <= STALE_MIN; });
-      var stale = out.filter(function (x) { return x.created && (now - x.created) / 60000 > STALE_MIN; });
-      return fresh.concat(stale).map(function (x) { return { url: x.url, stale: stale.indexOf(x) >= 0 }; });
-    });
-  }
-  function ping(url) {
-    if (!url) return Promise.resolve(false);
-    return fetchJSON(url + '/__door/hi', null, 5000).then(function (r) {
-      return !!(r.ok && r.json && r.json.ok === true);
-    });
-  }
-  // первый адрес, который ответил «я на связи»
-  function findLive() {
-    var mem = ls(URLKEY);
-    var quick = mem ? [mem] : [];
-    var slow = statusList().then(function (list) { return list.map(function (x) { return x.url; }); });
-    return new Promise(function (resolve) {
-      var done = false, pending = 2;
-      function hit(u) {
-        if (done) return;
-        if (u) { done = true; resolve(u); return; }
-        if (--pending === 0) { done = true; resolve(''); }
-      }
-      Promise.all(quick.map(ping)).then(function (oks) {
-        hit(quick.filter(function (u, i) { return oks[i]; })[0] || '');
-      });
-      slow.then(function (urls) {
-        return Promise.all(urls.map(ping)).then(function (oks) {
-          return urls.filter(function (u, i) { return oks[i]; })[0] || '';
-        });
-      }).then(hit);
-    });
-  }
+  var BR = UI.bridges({ repo: REPO, memKey: URLKEY, staleMin: STALE_MIN, local: 'status.json' });
+  function statusList() { return BR.list(); }
+  function ping(url) { return BR.ping(url).then(function (ms) { return ms > 0; }); }
+  function findLive() { return BR.fastest().then(function (b) { return b.url; }); }
 
-  // ---------- открыть чат ----------
-  // Чат теперь живёт на постоянной странице GitHub Pages, а не на адресе туннеля:
-  // адрес моста меняется, а страница — нет. Страница сама найдёт живой мост
-  // и возьмёт вход по токену (или по ключу этого устройства).
-  function enterChat(url) {
-    var key = ls(KEYKEY);
-    if (!key && !ls('door.token')) {
-      location.href = 'accounts/?next=' + encodeURIComponent('/' + CHATPAGE);
-      return;
-    }
-    location.href = CHATPAGE;
-  }
-
-  // ---------- кто вошёл: кнопку аккаунта рисует общий шаблон (/ui/ui.js) ----------
   function renderWho() {
     if (window.UI) UI.refresh();   // заново прочитать door.user / door.token из localStorage
   }
