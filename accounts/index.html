@@ -144,81 +144,10 @@ function fetchJSON(url, opt, ms){
     .catch(function(){ tm.done(); return { status:0, ok:false, json:{} }; });
 }
 
-function b64ToText(b64){
-  var bin = atob(b64.replace(/\s/g,''));
-  var n = bin.length, bytes = new Uint8Array(n), i;
-  for (i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
-  if (window.TextDecoder) return new TextDecoder('utf-8').decode(bytes);
-  var s = '';
-  for (i = 0; i < n; i++) s += String.fromCharCode(bytes[i]);
-  return decodeURIComponent(escape(s));
-}
-
-// api.github.com отдаёт файл в base64 (и своё поле url — его не спутать с адресом
-// сервера), Pages и raw — как есть
-function statusFrom(r){
-  if (!r || !r.ok) return null;
-  var j = r.json || {};
-  if (typeof j.content === 'string' && j.encoding === 'base64') {
-    try { j = JSON.parse(b64ToText(j.content)); } catch(e) { return null; }
-  }
-  return (j && (typeof j.url === 'string' || j.connections)) ? j : null;
-}
-
-// В status.json теперь список мостов: connections [{url,created}].
-// Возвращаем {url, updated}: свежие — первыми, старше STALE_MIN минут — в конец.
 var STALE_MIN = 60;
-function connsOf(j){
-  var out = [], arr = j && j.connections, i;
-  if (Object.prototype.toString.call(arr) === '[object Array]'){
-    for (i = 0; i < arr.length; i++){
-      var c = arr[i] || {};
-      if (typeof c.url !== 'string' || !c.url) continue;
-      out.push({ url: c.url.replace(/\/+$/, ''), updated: Date.parse(c.created || '') || 0 });
-    }
-  }
-  if (!out.length && j && typeof j.url === 'string' && j.url){
-    out.push({ url: j.url.replace(/\/+$/, ''), updated: Date.parse(j.updated || '') || 0 });
-  }
-  return out;
-}
+var BR = UI.bridges({ repo: REPO, memKey: URLKEY, staleMin: STALE_MIN, local: LOCAL, hint: hintUrl });
 
-// все известные адреса, самый свежий — первым
-function statusList(){
-  var bust = '?v=' + Date.now();
-  var reqs = [
-    { src:'api',   p: fetchJSON(API, { headers:{ 'Accept':'application/vnd.github+json' } }, 7000) },
-    { src:'pages', p: fetchJSON(LOCAL + bust, null, 5000) },
-    { src:'raw',   p: fetchJSON(RAW + bust, null, 7000) }
-  ];
-  return Promise.all(reqs.map(function(x){ return x.p; })).then(function(res){
-    var out = [], i, k, seen = {};
-    for (i = 0; i < res.length; i++) {
-      var list = connsOf(statusFrom(res[i]));
-      for (k = 0; k < list.length; k++) {
-        if (seen[list[k].url]) { if (list[k].updated > seen[list[k].url].updated) seen[list[k].url].updated = list[k].updated; continue; }
-        seen[list[k].url] = list[k];
-      }
-    }
-    for (var u in seen) if (Object.prototype.hasOwnProperty.call(seen, u)) out.push(seen[u]);
-    var mem = ls(URLKEY);
-    if (mem && !seen[mem]) out.push({ url: mem, updated: -1 });
-    var now = Date.now();
-    out.sort(function(a, b){ return b.updated - a.updated; });
-    var fresh = out.filter(function(x){ return x.updated <= 0 || (now - x.updated) / 60000 <= STALE_MIN; });
-    var stale = out.filter(function(x){ return x.updated > 0 && (now - x.updated) / 60000 > STALE_MIN; });
-    return fresh.concat(stale);
-  });
-}
-
-function ping(url){
-  if (!url) return Promise.resolve(false);
-  return fetchJSON(url + '/__door/hi', null, 6000).then(function(r){
-    return !!(r.ok && r.json && r.json.ok === true);
-  });
-}
-
-// подсказка из чата (?u=...): сама страница чата уже прочла status.json и знает адрес
+// подсказка из чата (?u=...): страница чата уже прошла status.json и знает адрес
 function hintUrl(){
   var m=/[?&]u=([^&]+)/.exec(location.search);
   if(!m)return '';
@@ -228,48 +157,20 @@ function hintUrl(){
   return /^https:\/\//.test(u) ? u : '';
 }
 
-// первый адрес, который согласился ответить
-function firstLive(urls){
-  return new Promise(function(resolve){
-    if (!urls.length) { resolve(''); return; }
-    var left = urls.length, done = false;
-    urls.forEach(function(u){
-      ping(u).then(function(alive){
-        left--;
-        if (alive && !done) { done = true; resolve(u); }
-        else if (left === 0 && !done) { done = true; resolve(''); }
-      });
-    });
-  });
-}
+function statusList(){ return BR.list(); }
+function ping(url){ return BR.ping(url).then(function(ms){ return ms > 0; }); }
 
-// ищем живой адрес: сначала — подсказка из чата, затем запомненный,
-// параллельно — свежий из status.json
+// ищем живой адрес: подсказка из ссылки и память устройства участвуют наравне со списком мостов
 function findLive(){
   // на ПК страница открывается прямо у сервера — мост искать не нужно
   if (/^(127\.0\.0\.1|localhost)$/i.test(location.hostname)) return Promise.resolve(location.origin);
-  var mem = ls(URLKEY), hint = hintUrl();
-  var quick = [];
-  if (hint) quick.push(hint);
-  if (mem && mem !== hint) quick.push(mem);
-  var slow = statusList().then(function(list){
-    var urls = list.map(function(x){ return x.url; });
-    if (hint && urls.indexOf(hint) < 0) urls.unshift(hint);
-    return urls;
-  });
-  return new Promise(function(resolve){
-    var done = false, pending = 2;
-    function hit(u){
-      if (done) return;
-      if (u) { done = true; state.url = u; state.online = true; resolve(u); return; }
-      if (--pending === 0) { done = true; state.online = false; resolve(''); }
-    }
-    firstLive(quick).then(hit);
-    slow.then(firstLive).then(hit);
+  return BR.fastest().then(function(b){
+    var u = b.url || '';
+    state.url = u; state.online = !!u;
+    return u;
   });
 }
 
-// «нет сервера» — это не приговор: дверь делает несколько попыток сама
 function withServer(attempt, fn, onFail){
   return findLive().then(function(url){
     if (!url) {
