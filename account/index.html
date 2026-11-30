@@ -206,95 +206,16 @@ function fetchJSON(url, opt, ms) {
     })
     .catch(function () { tm.done(); return { status: 0, ok: false, json: {} }; });
 }
-function b64ToText(b64) {
-  var bin = atob(String(b64).replace(/\s/g, ''));
-  var n = bin.length, bytes = new Uint8Array(n), i;
-  for (i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
-  if (window.TextDecoder) return new TextDecoder('utf-8').decode(bytes);
-  var s = '';
-  for (i = 0; i < n; i++) s += String.fromCharCode(bytes[i]);
-  return decodeURIComponent(escape(s));
-}
-function statusFrom(r) {
-  if (!r || !r.ok) return null;
-  var j = r.json || {};
-  if (typeof j.content === 'string' && j.encoding === 'base64') {
-    try { j = JSON.parse(b64ToText(j.content)); } catch (e) { return null; }
-  }
-  return (j && (typeof j.url === 'string' || j.connections)) ? j : null;
-}
-function connsOf(j) {
-  var out = [], arr = j && j.connections, i;
-  if (Object.prototype.toString.call(arr) === '[object Array]') {
-    for (i = 0; i < arr.length; i++) {
-      var c = arr[i] || {};
-      if (typeof c.url !== 'string' || !c.url) continue;
-      out.push({ url: c.url.replace(/\/+$/, ''), updated: Date.parse(c.created || '') || 0 });
-    }
-  }
-  if (!out.length && j && typeof j.url === 'string' && j.url)
-    out.push({ url: j.url.replace(/\/+$/, ''), updated: Date.parse(j.updated || '') || 0 });
-  return out;
-}
-function statusList() {
-  var bust = '?v=' + Date.now();
-  var reqs = [ fetchJSON(API, { headers: { 'Accept': 'application/vnd.github+json' } }, 7000),
-               fetchJSON(LOCAL + bust, null, 5000),
-               fetchJSON(RAW + bust, null, 7000) ];
-  return Promise.all(reqs).then(function (res) {
-    var seen = {}, out = [], i, k;
-    for (i = 0; i < res.length; i++) {
-      var list = connsOf(statusFrom(res[i]));
-      for (k = 0; k < list.length; k++) {
-        var u = list[k].url;
-        if (seen[u]) { if (list[k].updated > seen[u].updated) seen[u].updated = list[k].updated; continue; }
-        seen[u] = list[k];
-      }
-    }
-    for (var key in seen) if (Object.prototype.hasOwnProperty.call(seen, key)) out.push(seen[key]);
-    var mem = ls(URLKEY);
-    if (mem && !seen[mem]) out.push({ url: mem, updated: -1 });
-    out.sort(function (a, b) { return b.updated - a.updated; });
-    return out.map(function (x) { return x.url; });
-  });
-}
-function ping(url) {
-  if (!url) return Promise.resolve(false);
-  return fetchJSON(url + '/__door/hi', null, 6000).then(function (r) {
-    return !!(r.ok && r.json && r.json.ok === true);
-  });
-}
-function firstLive(urls) {
-  return new Promise(function (resolve) {
-    if (!urls.length) { resolve(''); return; }
-    var left = urls.length, done = false;
-    urls.forEach(function (u) {
-      ping(u).then(function (alive) {
-        left--;
-        if (alive && !done) { done = true; resolve(u); }
-        else if (left === 0 && !done) { done = true; resolve(''); }
-      });
-    });
-  });
-}
+// ---------- мосты: где сейчас живёт сервер ----------
+// Общий код — в шаблоне (/ui/ui.js, UI.bridges): два туннеля, замер, выбор быстрейшего.
+var BR = UI.bridges({ repo: REPO, memKey: URLKEY, staleMin: STALE_MIN, local: LOCAL });
+function statusList() { return BR.list(); }
+function ping(url) { return BR.ping(url).then(function (ms) { return ms > 0; }); }
 function findLive() {
-  var mem = ls(URLKEY), local = /^(127\.0\.0\.1|localhost)$/i.test(location.hostname);
-  if (local) return Promise.resolve(location.origin);
-  var quick = mem ? [mem] : [];
-  var slow = statusList();
-  return new Promise(function (resolve) {
-    var done = false, pending = 2;
-    function hit(u) {
-      if (done) return;
-      if (u) { done = true; resolve(u); return; }
-      if (--pending === 0) { done = true; resolve(''); }
-    }
-    firstLive(quick).then(hit);
-    slow.then(firstLive).then(hit);
-  });
+  if (/^(127\.0\.0\.1|localhost)$/i.test(location.hostname)) return Promise.resolve(location.origin);
+  return BR.fastest().then(function (b) { return b.url; });
 }
 
-// ---------- запросы к серверу ----------
 function api(path, opt) {
   opt = opt || {};
   var h = { 'Authorization': 'Bearer ' + tok };
