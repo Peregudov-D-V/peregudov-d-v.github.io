@@ -994,6 +994,26 @@
     { "p": "dperegudov61.github.io/index.html", "k": "edit", "n": "the home page uses the shared picker", "nRu": "главная берёт общий выбор моста" },
     { "p": "mini-apps/apps/snake/app.js", "k": "edit", "n": "the records app uses the shared picker", "nRu": "рекорды «Змейки» берут общий выбор моста" }
    ]
+  },
+  {
+   "id": "webrtc-p2p",
+   "date": "2026-11-30",
+   "area": "server",
+   "w": "core",
+   "title": "A direct channel: the browser talks to the PC without the tunnel",
+   "titleRu": "Прямой канал: браузер говорит с ПК мимо туннеля",
+   "note": "After signing in, the page stops going round through the tunnel: it asks the server for a WebRTC channel, the two agree over HTTPS, and then the data goes straight between the browser and the home PC. Every person gets their own channel — its own connection, its own keys, its own state. While the tunnel is only a doorway, the chat itself travels over the direct link, so the speed stops depending on somebody else s relay. And if the direct link cannot be punched through (some home routers, mobile networks), the page quietly keeps working the old way — through the tunnel. The WebRTC stack lives in its own small process next to the server, so the main build stays as it was. Only a signed-in person can get a channel at all: the request carries their token, the channel is tied to their session on the server, and every frame it brings is executed as an ordinary request with that same token — one channel cannot reach another person s data, and the signalling, the door and the local admin page cannot be touched through it.",
+   "noteRu": "После входа страница перестаёт ходить кругом через туннель: она просит у сервера канал WebRTC, стороны договариваются по HTTPS, и дальше данные идут прямо между браузером и домашним ПК. У каждого человека свой канал — своё соединение, свои ключи, своё состояние. Туннель остаётся только дверью, а сам чат едет по прямой, поэтому скорость больше не зависит от чужого ретранслятора. Если прямую не пробить (бывает с домашними роутерами и в мобильных сетях), страница тихо продолжает работать по-старому — через туннель. Стек WebRTC живёт отдельным небольшим процессом рядом с сервером, так что основная сборка осталась прежней. Канал может получить только вошедший: запрос несёт его токен, канал привязан к его сессии на сервере, а каждый кадр исполняется как обычный запрос с этим же токеном — из одного канала не достать данные другого, а сигнализацию, дверь и локальную админку через канал не тронуть.",
+   "depends": ["two-tunnels", "chat-online"],
+   "files": [
+    { "p": "webserver/rtc/Rtc.cs", "k": "edit", "n": "the WebRTC bridge: one channel per person", "nRu": "мост WebRTC: канал на человека" },
+    { "p": "webserver/rtc/rtc.csproj", "k": "edit", "n": "its own small project and stack", "nRu": "свой маленький проект и стек" },
+    { "p": "webserver/src/AI.Host/rtc.cs", "k": "edit", "n": "signalling, the session the channel belongs to", "nRu": "сигнализация, привязка канала к сессии" },
+    { "p": "webserver/src/AI.Host/webui.cs", "k": "edit", "n": "the bridge starts with the server", "nRu": "мост поднимается вместе с сервером" },
+    { "p": "dperegudov61.github.io/ui/ui.js", "k": "edit", "n": "UI.rtc — one direct channel for every page", "nRu": "UI.rtc — один прямой канал на все страницы" },
+    { "p": "AI-Human-Messenger/index.html", "k": "edit", "n": "the chat sends its requests over the channel", "nRu": "чат ходит по каналу" },
+    { "p": "webserver/tunnel.ps1", "k": "edit", "n": "bridges are looked after too", "nRu": "за мостами тоже присматриваем" }
+   ]
   }
  ]
 }
