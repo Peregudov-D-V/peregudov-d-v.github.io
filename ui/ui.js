@@ -584,6 +584,184 @@ if (mqL) {
   else if (mqL.addListener) mqL.addListener(onSys);
 }
 
+/* ---------- мосты: где сейчас живёт сервер ----------
+ * ОДИН код на все страницы. Раньше эти же сто строк были скопированы в чат, админку,
+ * вход, настройки аккаунта, главную и мини-приложения — и правки расходились.
+ *
+ * Сервер держит ДВА разных туннеля (localhost.run и serveo) и пишет оба адреса в
+ * status.json репозитория главной:
+ *   connections: [{ url, host, created, checked }]     created / checked — ISO-дата
+ * Страница замеряет ответ каждого адреса и берёт САМЫЙ БЫСТРЫЙ. При обрыве зовёт
+ * fastest() снова — адреса перемеряются, и связь переключается на лучший живой.
+ *
+ *   var br = UI.bridges({ memKey: 'door.url' });
+ *   br.fastest().then(function (b) { use(b.url); });   // {url, ms, ranked}
+ *   br.list().then(function (l) { ... });              // [{url, created, checked, stale}]
+ *   br.ping(url).then(function (ms) { ... });          // 0 — не ответил
+ *   br.chosen();                                       // адрес, выбранный сейчас
+ */
+var BR_STALE = 60;        // минут: старше — адрес несвежий, в конец списка
+var BR_TTL = 15000;       // мс: столько держим список, чтобы не дёргать GitHub на каждый чих
+var BR_MAX = 6;           // больше стольких адресов за раз не замеряем
+
+/* запрос с таймаутом в мс: возвращает {status, ok, json} и никогда не падает */
+function brFetch(url, opt, ms) {
+  opt = opt || {};
+  var ctl = window.AbortController ? new AbortController() : null;
+  var q = fetch(url, { cache: 'no-store', headers: opt.headers || {}, signal: ctl ? ctl.signal : undefined })
+    .then(function (r) {
+      return r.text().then(function (txt) {
+        var j = {};
+        try { j = JSON.parse(txt || '{}'); } catch (e) {}
+        return { status: r.status, ok: r.ok, json: j };
+      });
+    })
+    .catch(function () { return { status: 0, ok: false, json: {} }; });
+  var t = new Promise(function (res) {
+    setTimeout(function () { res({ status: 0, ok: false, json: {} }); }, ms || 6000);
+  });
+  return Promise.race([q, t]).then(function (r) {
+    if (ctl) { try { ctl.abort(); } catch (e) {} }
+    return r;
+  });
+}
+
+function brB64(b64) {
+  var bin = atob(String(b64).replace(/\s/g, ''));
+  var n = bin.length, bytes = new Uint8Array(n), i;
+  for (i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
+  if (window.TextDecoder) return new TextDecoder('utf-8').decode(bytes);
+  var s = '';
+  for (i = 0; i < n; i++) s += String.fromCharCode(bytes[i]);
+  return decodeURIComponent(escape(s));
+}
+
+/* ответ api.github.com — файл в base64 (и своё поле url, его не спутать с адресом сервера) */
+function brStatus(r) {
+  if (!r || !r.ok) return null;
+  var j = r.json || {};
+  if (typeof j.content === 'string' && j.encoding === 'base64') {
+    try { j = JSON.parse(brB64(j.content)); } catch (e) { return null; }
+  }
+  return (j && (typeof j.url === 'string' || j.connections)) ? j : null;
+}
+
+/* статус → [{url, created, checked}]; старое поле url/updated тоже понимаем */
+function brConns(j) {
+  var out = [], arr = j && j.connections, i;
+  if (Object.prototype.toString.call(arr) === '[object Array]') {
+    for (i = 0; i < arr.length; i++) {
+      var c = arr[i] || {};
+      if (typeof c.url !== 'string' || !c.url) continue;
+      out.push({
+        url: c.url.replace(/\/+$/, ''),
+        created: Date.parse(c.created || '') || 0,
+        checked: Date.parse(c.checked || '') || 0
+      });
+    }
+  }
+  if (!out.length && j && typeof j.url === 'string' && j.url) {
+    out.push({ url: j.url.replace(/\/+$/, ''), created: Date.parse(j.updated || '') || 0, checked: 0 });
+  }
+  return out;
+}
+
+function mkBridges(o) {
+  o = o || {};
+  var repo = o.repo || 'dperegudov61/dperegudov61.github.io';
+  var memKey = o.memKey || 'door.url';
+  var staleMin = (o.staleMin === undefined) ? BR_STALE : o.staleMin;
+  var localUrl = (o.local === undefined) ? '/status.json' : o.local;   // '' — не спрашивать
+  var hi = o.pingPath || '/__door/hi';
+  var hint = o.hint || null;      // функция → подсказка из адреса (?u=…)
+  var ttl = (o.listTtl === undefined) ? BR_TTL : o.listTtl;
+  var tPing = o.pingTimeout || 6000;
+  var inst = { cache: null, at: 0, url: '' };
+
+  function hintUrl() {
+    if (!hint) return '';
+    var u = '';
+    try { u = hint() || ''; } catch (e) { return ''; }
+    return String(u).replace(/\/+$/, '');
+  }
+
+  /* все известные адреса: GitHub API, копия в Pages, raw, память устройства, подсказка */
+  function list(force) {
+    var now = Date.now();
+    if (!force && inst.cache && (now - inst.at) < ttl) return Promise.resolve(inst.cache);
+    var bust = '?v=' + now;
+    var jobs = [brFetch('https://api.github.com/repos/' + repo + '/contents/status.json',
+                        { headers: { 'Accept': 'application/vnd.github+json' } }, 7000)];
+    if (localUrl) jobs.push(brFetch(localUrl + bust, null, 5000));
+    jobs.push(brFetch('https://raw.githubusercontent.com/' + repo + '/main/status.json' + bust, null, 7000));
+    return Promise.all(jobs).then(function (res) {
+      var seen = {}, out = [], i, k, s;
+      for (i = 0; i < res.length; i++) {
+        var arr = brConns(brStatus(res[i]));
+        for (k = 0; k < arr.length; k++) {
+          s = arr[k].url;
+          if (seen[s]) { if (arr[k].created > seen[s].created) seen[s].created = arr[k].created; continue; }
+          seen[s] = arr[k];
+        }
+      }
+      for (s in seen) if (Object.prototype.hasOwnProperty.call(seen, s)) out.push(seen[s]);
+      var hn = hintUrl(), mem = ls(memKey);
+      if (hn && !seen[hn]) out.unshift({ url: hn, created: 0, checked: 0 });
+      if (mem && !seen[mem]) out.push({ url: mem, created: 0, checked: 0 });
+      out.sort(function (a, b) { return (b.created || 0) - (a.created || 0); });
+      var now2 = Date.now(), fresh = [], stale = [];
+      for (i = 0; i < out.length; i++) {
+        var x = out[i];
+        x.stale = !!(x.created && (now2 - x.created) / 60000 > staleMin);
+        if (x.stale) stale.push(x); else fresh.push(x);
+      }
+      inst.cache = fresh.concat(stale);
+      inst.at = now2;
+      return inst.cache;
+    });
+  }
+
+  /* время ответа моста в мс; 0 — не ответил (или ответил не «ok») */
+  function ping(url) {
+    if (!url) return Promise.resolve(0);
+    var now = function () { return (window.performance && performance.now) ? performance.now() : Date.now(); };
+    var t0 = now();
+    return brFetch(url + hi, null, tPing).then(function (r) {
+      if (!r.ok || !r.json || r.json.ok !== true) return 0;
+      return Math.max(1, Math.round(now() - t0));
+    });
+  }
+
+  /* самый быстрый живой адрес: замеряем все сразу, берём лучший по времени ответа */
+  function fastest(opt) {
+    opt = opt || {};
+    return list(!!opt.force).then(function (arr) {
+      var urls = [], i;
+      for (i = 0; i < arr.length && urls.length < BR_MAX; i++) urls.push(arr[i].url);
+      if (!urls.length) { inst.url = ''; return { url: '', ms: 0, ranked: [] }; }
+      return Promise.all(urls.map(ping)).then(function (ms) {
+        var ranked = [], k, best = '', bestMs = 0;
+        for (k = 0; k < urls.length; k++) ranked.push({ url: urls[k], ms: ms[k] });
+        ranked.sort(function (a, b) {
+          if ((a.ms > 0) !== (b.ms > 0)) return a.ms > 0 ? -1 : 1;   // живые — вперёд
+          return a.ms - b.ms;                                       // затем по времени ответа
+        });
+        if (ranked.length && ranked[0].ms > 0) { best = ranked[0].url; bestMs = ranked[0].ms; }
+        inst.url = best;
+        if (best) lss(memKey, best);
+        return { url: best, ms: bestMs, ranked: ranked };
+      });
+    });
+  }
+
+  return {
+    list: list, ping: ping, fastest: fastest, hint: hintUrl,
+    chosen: function () { return inst.url || ls(memKey); },
+    remember: function (u) { inst.url = u || ''; if (u) lss(memKey, u); },
+    forget: function () { inst.url = ''; lsd(memKey); inst.cache = null; }
+  };
+}
+
 var UI = {
   theme: theme, resolved: resolved, setTheme: setTheme,
   lang: langNow, langs: function () { return allLangs().slice(); }, setLang: setLang,
@@ -591,6 +769,7 @@ var UI = {
   refresh: mountBars, online: setOnline, add: add, foot: mountFeet,
   ready: function () { return tbl.ready; },
   account: { page: ACCP, signin: SIGNP },
+  bridges: mkBridges,        // мосты: адреса сервера, замер, выбор самого быстрого
   onChange: null, onLang: null
 };
 window.UI = UI;
