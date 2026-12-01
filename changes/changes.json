@@ -1067,6 +1067,45 @@
     { "p": "mini-apps/apps.json", "k": "edit", "n": "the room is on the showcase", "nRu": "комната есть на витрине" },
     { "p": "tools/jscheck.js", "k": "edit", "n": "the module is checked for syntax too", "nRu": "модуль тоже проверяется на синтаксис" }
    ]
+  },
+  {
+   "id": "dnd-rooms",
+   "date": "2026-12-01",
+   "area": "apps",
+   "w": "big",
+   "title": "D&D table: the map became a room with catalogs and its own file",
+   "titleRu": "«D&D: стол мастера»: карта стала комнатой с присестами и своим файлом",
+   "note": "A room is now a class of its own: a name, a kind of place, a field of any size, cells (wall, pit, gas), thin edges between cells (wall, door) and objects. A creature or a piece of furniture carries where it stands, how many cells it takes (from a quarter to 3x3), its own sprite and a sheet — properties, abilities, items. The catalog of creatures is built from the same rules database (races and monsters), furniture has its own catalog with sizes and starter properties. A player uploads a sprite and it is shrunk to 128 px inside the room. The whole room is exported to a file and loaded back.",
+   "noteRu": "Комната стала отдельным классом: имя, тип места, поле любого размера, клетки (стена, яма, газ), тонкие рёбра между клетками (стена, дверь) и объекты. У существа или мебели есть место на поле, размер в клетках (от четверти до 3x3), своя картинка и лист — свойства, способности, предметы. Каталог существ собирается из той же базы правил (расы и чудовища), у мебели свой присест с размерами и заготовками свойств. Игрок загружает свой спрайт — он ужимается до 128 px и остаётся в комнате. Комната целиком выгружается в файл и загружается обратно.",
+   "depends": ["dnd-table"],
+   "files": [
+    { "p": "mini-apps/apps/dnd/data/catalog.js", "k": "add", "n": "races, monsters and furniture with sizes and starter properties", "nRu": "расы, чудовища и мебель с размерами и заготовками свойств" },
+    { "p": "mini-apps/apps/dnd/map.js", "k": "edit", "n": "the room itself: cells, edges, objects, sheets, sprites, export and import", "nRu": "сама комната: клетки, рёбра, объекты, листы, спрайты, выгрузка и загрузка" },
+    { "p": "mini-apps/apps/dnd/map.html", "k": "edit", "n": "places for the tools and the object card", "nRu": "места под инструменты и карточку объекта" },
+    { "p": "mini-apps/apps/dnd/app.css", "k": "edit", "n": "colours of stone, pits, gas and doors; fields of the card", "nRu": "цвета камня, ям, газа и дверей; поля карточки" },
+    { "p": "mini-apps/apps/dnd/strings.tsv", "k": "edit", "n": "captions of the room editor", "nRu": "надписи редактора комнаты" },
+    { "p": "mini-apps/apps/dnd/app.json", "k": "edit", "n": "a new version and description", "nRu": "новая версия и описание" }
+   ]
+  },
+  {
+   "id": "dnd-creatures",
+   "date": "2026-12-01",
+   "area": "apps",
+   "w": "big",
+   "title": "D&D table: creatures live apart from the field, and the room moved into the header",
+   "titleRu": "«D&D: стол мастера»: существа живут отдельно от поля, а комната переехала в шапку",
+   "note": "The room keeps only placements now: a creature and a whole cell. Creatures are made once — from the catalogs, or from an empty sheet of one's own — and sit in a strip under the map: drag one onto the field, click one to edit, copy or remove it; + always opens the catalogs. Players are creatures too. The sheet menu repeats the character sheet and adds what the field needs: size (¼, 1, 2×2, 3×3), location, properties, abilities and items. The small ones share a cell. All room settings — name, place, field size, the list of rooms, new and delete, export and import — are behind the room name in the header.",
+   "noteRu": "Комната хранит только расстановку: существо и целую клетку. Существа создаются один раз — из присестов или с пустого своего листа — и лежат полосой под картой: перетащите на поле, щёлкните, чтобы править, копировать или удалить; плюс всегда открывает присесты. Игроки — такие же существа. Меню листа повторяет лист персонажа и добавляет то, что нужно полю: размер (¼, 1, 2×2, 3×3), локацию, свойства, способности и предметы. Маленькие делят клетку. Вся настройка комнаты — имя, место, размер поля, список комнат, создание и удаление, выгрузка и загрузка — за названием комнаты в шапке.",
+   "depends": ["dnd-rooms"],
+   "files": [
+    { "p": "mini-apps/apps/dnd/map.js", "k": "edit", "n": "creatures apart from the field, whole-cell coordinates, size steps, header menu, sheet overlay", "nRu": "существа отдельно от поля, координаты по клеткам, ступени размера, меню в шапке, накладка листа" },
+    { "p": "mini-apps/apps/dnd/map.html", "k": "edit", "n": "room button in the header, the strip of creatures, the overlay", "nRu": "кнопка комнаты в шапке, полоса существ, накладка" },
+    { "p": "mini-apps/apps/dnd/app.css", "k": "edit", "n": "header menu, strip, overlay, sizes", "nRu": "меню шапки, полоса, накладка, размеры" },
+    { "p": "mini-apps/apps/dnd/strings.tsv", "k": "edit", "n": "captions of the new pieces", "nRu": "надписи новых частей" },
+    { "p": "mini-apps/apps/dnd/app.js", "k": "edit", "n": "the state keeps the list of creatures", "nRu": "в состоянии появился список существ" },
+    { "p": "mini-apps/apps/dnd/data/catalog.js", "k": "edit", "n": "monsters give armour, hits and speed as fields, not as loose properties", "nRu": "чудовища отдают КД, хиты и скорость полями, а не строками свойств" },
+    { "p": "mini-apps/apps/dnd/app.json", "k": "edit", "n": "a new version and description", "nRu": "новая версия и описание" }
+   ]
   }
  ]
 }
