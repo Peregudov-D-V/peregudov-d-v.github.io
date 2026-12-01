@@ -1129,6 +1129,31 @@
     { "p": "mini-apps/apps/dnd/app.js", "k": "edit", "n": "sex and the editing flag in the state", "nRu": "пол и признак правки в состоянии" },
     { "p": "mini-apps/apps/dnd/app.json", "k": "edit", "n": "a new version and description", "nRu": "новая версия и описание" }
    ]
+  },
+  {
+   "id": "dnd-character-first",
+   "date": "2026-12-01",
+   "area": "apps",
+   "w": "big",
+   "title": "D&D table: you pick who you play; furniture, monsters and the undead became kinds of their own",
+   "titleRu": "«D&D: стол мастера»: сначала выбираешь, кем играешь; мебель, чудовища и нежить стали отдельными родами",
+   "note": "The sheet tab now starts with a choice: who you play — the creatures of this room, all the others, or a new one from the presets — and the sheet edits that very creature, not a lone sheet kept beside them. The chosen character stands in the header of all three pages with its own sign, and a press on it switches the player or opens the sheet; the room button is back in the header too, and on a phone its menu no longer slips off the screen — it is placed inside the window and scrolls. The sign is adjustable: a picture (shrunk to 128 px) or one of twelve symbols. Furniture is a kind of its own, with no name, no sheet and no characteristics — only its place, size and turn. Furniture and monsters turn by a button in the card and in the list, and a turned thing takes other cells. Monsters got races and names: a goblin is called by a goblin name, a wolf by a beast name. The undead left the monsters for a subclass of their own: a zombie, a skeleton, a ghost and the like keep the race they had in life — 'Elf zombie' — take a name from that race and carry the undead property. The room has no set frame any more: its extent follows what stands and is drawn in it and is counted again when the room is saved or shown whole.",
+   "noteRu": "Вкладка листа теперь начинается с выбора: кем играешь — существа этой комнаты, все прочие или новое из присестов, — и лист правит само это существо, а не отдельную запись рядом с ними. Выбранный персонаж виден в шапке всех трёх страниц своим значком, нажатие на него меняет игрока или открывает лист; кнопка комнаты тоже вернулась в шапку, а на телефоне её меню больше не съезжает за экран — оно ставится внутрь окна и прокручивается. Значок настраивается: своя картинка (ужимается до 128 px) или один из двенадцати знаков. Мебель — отдельный род: без имени, без листа и без характеристик, только место, размер и поворот. Мебель и чудовища поворачиваются кнопкой в карточке и в списке, и повёрнутая вещь занимает другие клетки. У чудовищ появились расы и имена: гоблина зовут гоблинским именем, волка — звериным. Нежить вышла из чудовищ в свой подкласс: зомби, скелет, призрак и прочие сохраняют расу, какой были при жизни, — «эльф зомби», — берут имя той расы и несут свойство «Нежить». У комнаты больше нет заданной рамки: её размер следует за тем, что в ней стоит и нарисовано, и пересчитывается при сохранении и при показе целиком.",
+   "depends": ["dnd-infinite-map"],
+   "files": [
+    { "p": "mini-apps/apps/dnd/app.js", "k": "edit", "n": "creatures, rooms, names and the header moved into the core: the room button and the player's sign on every page, the presets, the sign palette", "nRu": "существа, комнаты, имена и шапка переехали в ядро: кнопка комнаты и значок игрока на всех страницах, присесты, набор знаков" },
+    { "p": "mini-apps/apps/dnd/sheet.js", "k": "edit", "n": "the sheet starts with choosing a character and edits the chosen creature; the sign is adjustable", "nRu": "лист начинается с выбора персонажа и правит выбранное существо; значок настраивается" },
+    { "p": "mini-apps/apps/dnd/map.js", "k": "edit", "n": "turning, the furniture card without a sheet, no room border, the extent follows the content, the menu inside the window", "nRu": "поворот, карточка мебели без листа, комната без рамки, размер по содержимому, меню внутри окна" },
+    { "p": "mini-apps/apps/dnd/data/catalog.js", "k": "edit", "n": "the undead subclass, NPCs with human names, race keys for names, furniture without props", "nRu": "подкласс нежити, NPC с людскими именами, ключи рас для имён, мебель без свойств" },
+    { "p": "mini-apps/apps/dnd/data/names.js", "k": "edit", "n": "beast names: a wolf and a spider are called like animals", "nRu": "звериные имена: волка и паука зовут по-звериному" },
+    { "p": "mini-apps/apps/dnd/app.css", "k": "edit", "n": "the header chips, the race line under the name, the picker, the turn row", "nRu": "значки в шапке, строка расы под именем, выбор персонажа, строка поворота" },
+    { "p": "mini-apps/apps/dnd/index.html", "k": "edit", "n": "a place for the header and the presets overlay", "nRu": "место под шапку и накладка присестов" },
+    { "p": "mini-apps/apps/dnd/map.html", "k": "edit", "n": "the header and the character are built by the core", "nRu": "шапку и персонажа строит ядро" },
+    { "p": "mini-apps/apps/dnd/rules.html", "k": "edit", "n": "the same header on the rules page", "nRu": "такая же шапка на странице правил" },
+    { "p": "mini-apps/apps/dnd/strings.tsv", "k": "edit", "n": "captions of the undead, turning, choosing a character and the sign", "nRu": "надписи нежити, поворота, выбора персонажа и значка" },
+    { "p": "mini-apps/apps/dnd/app.json", "k": "edit", "n": "a new version and description", "nRu": "новая версия и описание" },
+    { "p": "mini-apps/apps.json", "k": "edit", "n": "the app description on the showcase", "nRu": "описание приложения на витрине" }
+   ]
   }
  ]
 }
