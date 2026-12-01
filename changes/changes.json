@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-11-30",
+ "updated": "2026-12-01",
  "note": "События журнала: даты сайта — из истории git, даты серверной и модельной части — по файлам на диске (в git их нет). Смысл, файлы и зависимости — вручную. Новое событие = новый объект в events (id, date, area, w, title/titleRu, note/noteRu, depends, files[].p/.k/.n/.nRu). k: add | edit | del | move. w: core (очень важное — меняет сам подход к разработке) | big (важное) | small (мелкое). depends: id событий, на которые это опирается.",
  "events": [
   {
@@ -1104,6 +1104,29 @@
     { "p": "mini-apps/apps/dnd/strings.tsv", "k": "edit", "n": "captions of the new pieces", "nRu": "надписи новых частей" },
     { "p": "mini-apps/apps/dnd/app.js", "k": "edit", "n": "the state keeps the list of creatures", "nRu": "в состоянии появился список существ" },
     { "p": "mini-apps/apps/dnd/data/catalog.js", "k": "edit", "n": "monsters give armour, hits and speed as fields, not as loose properties", "nRu": "чудовища отдают КД, хиты и скорость полями, а не строками свойств" },
+    { "p": "mini-apps/apps/dnd/app.json", "k": "edit", "n": "a new version and description", "nRu": "новая версия и описание" }
+   ]
+  },
+  {
+   "id": "dnd-infinite-map",
+   "date": "2026-12-01",
+   "area": "apps",
+   "w": "big",
+   "title": "D&D table: the map became an endless field with a camera and an on/off editing mode",
+   "titleRu": "«D&D: стол мастера»: карта стала условно бесконечным полем с камерой и выключаемым режимом правки",
+   "note": "The field no longer ends at the room: the ground texture repeats in tiles, the grid runs in every direction, and the room border is a dashed line. A camera keeps the corner of the window and the zoom (30–300%); the wheel and two fingers zoom around the pointer, an empty-space drag pans, and the zoom row has −, +, 100% and 'fit the room'. It works the same on a desktop and on a phone. Editing is a switch: while it is on, furniture, walls, pits, gas and thin edges are painted and moved, and creatures stay where they are; while it is off only creatures move and the rest of the map pans. Dragging a creature from the list onto the field now moves the creature already standing there instead of doubling it. Every race got a base of names — ten male and ten female names each, sixteen races, three hundred and twenty names taken from well-known fantasy and invented for the race; a creature made from a race preset gets a random name and a random sex, and the sheet has a sex field and a button that rolls a new name from the race.",
+   "noteRu": "Поле больше не кончается комнатой: узор земли повторяется плиткой, сетка идёт во все стороны, край комнаты обозначен пунктиром. Камера хранит угол окна и масштаб (30–300%): колесо и два пальца меняют масштаб вокруг указателя, перетаскивание пустого места сдвигает карту, а в строке масштаба есть −, +, 100% и «вписать комнату». На компьютере и на телефоне всё одинаково. Правка — выключатель: пока включён, двигаются и рисуются мебель, стены, ямы, газ и тонкие рёбра, а существа стоят; выключен — двигаются только существа, остальное тянет карту. Перенос существа из списка на поле теперь переносит уже стоящее, а не двоит его. У каждой расы появилась база имён — по десять мужских и десять женских, шестнадцать рас, триста двадцать имён из известных фэнтези и придуманных под расу; существо из присеста получает случайное имя и случайный пол, в листе есть поле пола и кнопка «имя от расы».",
+   "depends": ["dnd-rooms", "dnd-creatures"],
+   "files": [
+    { "p": "mini-apps/apps/dnd/data/names.js", "k": "add", "n": "16 races × 10 male + 10 female names, Russian and English in one line", "nRu": "16 рас × 10 мужских + 10 женских имён, по-русски и по-английски в одной строке" },
+    { "p": "mini-apps/apps/dnd/map.js", "k": "edit", "n": "camera, tile backdrop, endless grid, pinch and wheel zoom, editing switch, moving instead of doubling, sex and names", "nRu": "камера, плитка земли, бесконечная сетка, щипок и колесо, выключатель правки, перенос вместо двоения, пол и имена" },
+    { "p": "mini-apps/apps/dnd/data/srd.js", "k": "edit", "n": "races grew from nine to sixteen: goblin, orc, drow, aasimar, goliath, tabaxi, kobold", "nRu": "рас стало шестнадцать вместо девяти: гоблин, орк, дроу, аасимар, голиаф, табакси, кобольд" },
+    { "p": "mini-apps/apps/dnd/data/catalog.js", "k": "edit", "n": "English names for the new races", "nRu": "английские названия новых рас" },
+    { "p": "mini-apps/apps/dnd/sheet.js", "k": "edit", "n": "the character sheet has a sex field", "nRu": "в листе персонажа появился пол" },
+    { "p": "mini-apps/apps/dnd/map.html", "k": "edit", "n": "the name base is loaded and the hint tells about the camera and editing", "nRu": "подключается база имён, подсказка рассказывает про камеру и правку" },
+    { "p": "mini-apps/apps/dnd/app.css", "k": "edit", "n": "the field is a window of its own, the zoom row and the editing chip", "nRu": "поле стало отдельным окном, строка масштаба и кнопка правки" },
+    { "p": "mini-apps/apps/dnd/strings.tsv", "k": "edit", "n": "captions of editing, zoom, sex and names", "nRu": "надписи правки, масштаба, пола и имён" },
+    { "p": "mini-apps/apps/dnd/app.js", "k": "edit", "n": "sex and the editing flag in the state", "nRu": "пол и признак правки в состоянии" },
     { "p": "mini-apps/apps/dnd/app.json", "k": "edit", "n": "a new version and description", "nRu": "новая версия и описание" }
    ]
   }
