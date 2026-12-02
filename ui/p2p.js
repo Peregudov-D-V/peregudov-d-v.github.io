@@ -50,7 +50,7 @@
  * КОРОТКИЙ КОД (когда сервер включён). Рукопожатие — это ~300 знаков на двоих, а на
  * пятерых уже нет. Если сервер проекта жив, страница говорит P2P.signal(адрес) — тогда
  * приглашение и ответ ходят через него, а человеку остаётся 6 знаков:
- *   хозяин: var inv = await room.invite();   // inv.room === 'AB23CD', гость ждёт сам
+ *   хозяин: var inv = await room.invite();   // inv.short === 'AB23CD', гость ждёт сам
  *   гость:  var g  = await P2P.join('AB23CD');   // ответ уходит на сервер сам
  * Данные по-прежнему идут напрямую, мимо сервера: через него проходит только рукопожатие
  * (~3 КБ) и сразу забывается. Сервера нет — P2P.signal(''), и всё как раньше, кодами.
@@ -874,7 +874,7 @@
         if (!SIG.url || o.manual) return inv;      // сервер выключен — коды руками
         return sigCall('POST', '/__sig/offer', { sdp: code }, 12000).then(function (r) {
           if (!r || !r.room) return inv;
-          inv.room = String(r.room).toUpperCase();
+          inv.short = String(r.room).toUpperCase();   // inv.room занято самой комнатой
           inv.quick = true;
           self.watchRoom(inv);                    // ответ гостя придёт сам
           return inv;
@@ -887,8 +887,8 @@
     var self = this, stop = false;
     inv.stopRoom = function () { stop = true; };
     function again() {
-      if (stop || self.closed || !inv.room) return Promise.resolve(null);
-      return sigCall('GET', '/__sig/answer?room=' + encodeURIComponent(inv.room) + '&wait=20', null, 26000)
+      if (stop || self.closed || !inv.short) return Promise.resolve(null);
+      return sigCall('GET', '/__sig/answer?room=' + encodeURIComponent(inv.short) + '&wait=20', null, 26000)
         .then(function (r) {
           if (r && r.status === 404) {            // комната ушла (сервер перезапустился)
             stop = true;
@@ -1213,8 +1213,8 @@
         .then(function (r) {
           if (!r || !r.sdp) throw fail('no-room', 'комната ' + c.toUpperCase() + ' не нашлась — хозяин закрыл страницу или код устарел');
           return joinCode(r.sdp, o).then(function (mem) {
-            mem.room = c.toUpperCase();
-            mem.posted = sigCall('POST', '/__sig/answer', { room: mem.room, sdp: mem.code }, 20000);
+            mem.short = c.toUpperCase();
+            mem.posted = sigCall('POST', '/__sig/answer', { room: mem.short, sdp: mem.code }, 20000);
             mem.posted.then(function (x) {
               if (x && x.status === 409) mem.emit('busy');   // в эту комнату уже вошли
             }, function () {});
