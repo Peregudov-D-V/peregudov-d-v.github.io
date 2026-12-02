@@ -218,7 +218,7 @@ room.send('всем');  peer.send('лично');  g.send('всем');
 
 ```js
 P2P.signal('https://…сервер…');          // '' — только коды руками
-var inv = await room.invite();           // inv.room === 'AB23CD' (inv.quick === true)
+var inv = await room.invite();           // inv.short === 'AB23CD' (inv.quick === true)
 var g   = await P2P.join('AB23CD');      // у гостя: ответ уходит на сервер сам
 ```
 
