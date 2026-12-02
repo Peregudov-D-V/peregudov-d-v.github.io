@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-01",
+ "updated": "2026-12-02",
  "note": "События журнала: даты сайта — из истории git, даты серверной и модельной части — по файлам на диске (в git их нет). Смысл, файлы и зависимости — вручную. Новое событие = новый объект в events (id, date, area, w, title/titleRu, note/noteRu, depends, files[].p/.k/.n/.nRu). k: add | edit | del | move. w: core (очень важное — меняет сам подход к разработке) | big (важное) | small (мелкое). depends: id событий, на которые это опирается.",
  "events": [
   {
@@ -1153,6 +1153,24 @@
     { "p": "mini-apps/apps/dnd/strings.tsv", "k": "edit", "n": "captions of the undead, turning, choosing a character and the sign", "nRu": "надписи нежити, поворота, выбора персонажа и значка" },
     { "p": "mini-apps/apps/dnd/app.json", "k": "edit", "n": "a new version and description", "nRu": "новая версия и описание" },
     { "p": "mini-apps/apps.json", "k": "edit", "n": "the app description on the showcase", "nRu": "описание приложения на витрине" }
+   ]
+  },
+  {
+   "id": "page-telemetry",
+   "date": "2026-12-02",
+   "area": "server",
+   "w": "big",
+   "title": "Every page tells the server what device it runs on and where it broke",
+   "titleRu": "Каждая страница говорит серверу, на чём открыта и где сломалась",
+   "note": "Debugging on other people's devices is blind work: a page lives on GitHub Pages and the only trace of it is a guess. Now the shared template sends a short record when a page opens and when anything goes wrong: device (system and its version, browser, screen, window, language, time zone, network, memory), page address, where the visitor came from, the ip taken by the server, and for a signed-in person his id and name. An error carries its message, file, line and stack. The server writes these into data\\telemetry\\<site>\\<day>.json — a folder per site, so dnd, game-engine, home and chat live apart; a viewer at /telemetry (admin token, like /admin) shows the newest first. Nothing has to be connected on a page — the template already stands everywhere, and a page may add its own event with UI.track. No sign-in needed, so a stranger's visit is recorded too; one device can opt out with UI.telemetry.off() or ?notel=1.",
+   "noteRu": "Отлаживать на чужих устройствах — работа вслепую: страница живёт на GitHub Pages, и единственный её след — догадка. Теперь общий шаблон присылает короткую запись при заходе и при любой ошибке: устройство (система и её версия, браузер, экран, окно, язык, часовой пояс, сеть, память), адрес страницы, откуда пришли, ip (его берёт сервер), а у вошедшего — ешё id и имя. У ошибки есть сообщение, файл, строка и стек. Сервер кладёт это в data\\telemetry\\<сайт>\\<день>.json — по папке на сайт, поэтому dnd, game-engine, home и чат лежат отдельно; страница /telemetry (токен админки, как /admin) показывает свежие сверху. На странице ничего подключать не надо — шаблон и так стоит везде, а своё событие страница добавляет через UI.track. Вход не нужен, поэтому и заход гостя записывается; одно устройство может выключить записи через UI.telemetry.off() или ?notel=1.",
+   "depends": [],
+   "files": [
+    { "p": "webserver/src/AI.Host/telemetry.cs", "k": "add", "n": "receiving records, a file per site and day, the viewer page", "nRu": "приём записей, файл на сайт и день, страница-просмотрщик" },
+    { "p": "webserver/src/AI.Host/webui.cs", "k": "edit", "n": "routes /__telemetry and /telemetry, the folder in the banner", "nRu": "маршруты /__telemetry и /telemetry, папка в баннере" },
+    { "p": "dperegudov61.github.io/ui/ui.js", "k": "edit", "n": "the collector itself: device, page, errors, sending through a bridge", "nRu": "сам сбор: устройство, страница, ошибки, отправка через мост" },
+    { "p": "dperegudov61.github.io/ui/README.md", "k": "edit", "n": "how to use and switch off the records", "nRu": "как пользоваться и как выключить записи" },
+    { "p": "webserver/docs/ARCHITECTURE.md", "k": "edit", "n": "what is collected and where it lies", "nRu": "что собирается и где лежит" }
    ]
   }
  ]
