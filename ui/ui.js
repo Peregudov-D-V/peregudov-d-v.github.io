@@ -56,6 +56,8 @@
  *     UI.foot()                                     — перерисовать подвал (после входа/выхода)
  *     UI.online(true|false|null)                    — точка «сервер отвечает» в кнопке аккаунта
  *     UI.sync(адрес, токен)                         — взять настройки человека с сервера
+ *     UI.track(событие, {data, err})                — своё событие в телеметрию (UI.telemetry)
+ *     UI.telemetry.off() / .on()                    — выключить/включить записи на устройстве
  *     UI.add({...})                                 — свой элемент в шапку
  *     UI.onChange / UI.onLang                       — свои обработчики (страница)
  *
@@ -273,6 +275,7 @@ function sync(base, tok) {
   if (!base || !tok) return Promise.resolve(false);
   srv.base = String(base).replace(/\/+$/, '');
   srv.tok = tok;
+  telFlush();   // мост известен — можно отправить накопленные записи телеметрии
   return getPrefs().then(function (j) {
     if (!j || !j.ok) return false;
     if (j.set) {
@@ -575,6 +578,7 @@ document.addEventListener('DOMContentLoaded', function () {
   localize();
   apply();
   loadTables();
+  telTrack('load');   // заход на страницу: устройство, адрес, откуда пришли
 });
 
 /* система переключила тему — если выбрано «как в системе», меняемся следом */
@@ -892,6 +896,237 @@ function mkRtc(opt) {
   return { open: open, close: close, request: request, ready: ready, state: state, peer: function () { return pc; }, stats: function () { return stats; }, id: function () { return id; } };
 }
 
+/* ---------- телеметрия: заходы, устройства, ошибки ----------
+ * Один код на все страницы (как мосты и P2P). Страница ничего не подключает — ui.js
+ * в шапке уже стоит везде, значит запись о заходе уходит с любой страницы сайта.
+ *
+ * Что уходит на сервер — маленькая запись:
+ *   сайт (по адресу страницы: dnd, game-engine, home, chat, accounts …), событие
+ *   (load / error / reject / resource / своё через UI.track), адрес страницы, откуда
+ *   пришли, размер экрана и окна, язык, часовой пояс, ОС и браузер из подсказок
+ *   браузера (Windows 11, Android 14, Chrome 131), тип сети, память устройства,
+ *   номер захода в localStorage (ui.sid) и, если человек вошёл, его токен.
+ *
+ * Куда уходит: POST <мост>/__telemetry?tk=…; мост берётся из UI.sync, иначе из
+ * памяти устройства (door.url), иначе ищется через UI.bridges — один раз за заход.
+ * Сервер складывает записи в data\telemetry\<сайт>\<день>.json.
+ *
+ * Выключить: UI.telemetry.off() (запомнится в устройстве) или ?notel=1 в адресе.
+ */
+var TEL_KEY = 'ui.notel';
+var TEL_ON = ls(TEL_KEY) !== '1' && /^https?:$/.test(location.protocol);
+var TEL_MAX = 20;          // записей в одной отправке
+var TEL_KEEP = 60;         // сколько держим в очереди, если сервера нет
+var telQ = [], telBusy = false, telTimer = 0, telTries = 0;
+var telInfo = { os: '', br: '' };
+var telSidMem = '';
+var telRes = {};   // какие ресурсы уже пожаловались (чтобы не дублировать)
+
+function telOff() {
+  TEL_ON = false;
+  telQ = [];
+  lss(TEL_KEY, '1');
+}
+
+function telSid() {
+  if (!telSidMem) {
+    telSidMem = ls('ui.sid');
+    if (!telSidMem) {
+      telSidMem = Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 6);
+      lss('ui.sid', telSidMem);
+    }
+  }
+  return telSidMem;
+}
+
+/* имя сайта = папка файла на сервере; можно задать явно: <script src="/ui/ui.js" data-site="dnd"> */
+function telSite() {
+  var s = cfg('data-site');
+  if (s) return s;
+  var p = location.pathname || '/';
+  var m = /\/mini-apps\/apps\/([A-Za-z0-9_-]+)/.exec(p);
+  if (m) return m[1];
+  if (/^\/accounts(\/|$)/.test(p)) return 'accounts';
+  if (/^\/account(\/|$)/.test(p)) return 'account';
+  if (/^\/AI-Human-Messenger/.test(p)) return 'chat';
+  if (/^\/changes(\/|$)/.test(p)) return 'changes';
+  if (/^\/mini-apps/.test(p)) return 'mini-apps';
+  return 'home';
+}
+
+/* подсказки браузера: точная версия системы и браузера (UA-Client-Hints) */
+function telHighEntropy() {
+  var ua = navigator.userAgentData;
+  if (!ua || !ua.getHighEntropyValues) return;
+  try {
+    ua.getHighEntropyValues(['platform', 'platformVersion', 'model', 'fullVersionList']).then(function (h) {
+      var plat = String(h.platform || ua.platform || '');
+      var ver = String(h.platformVersion || '');
+      var major = parseInt(ver.split('.')[0], 10) || 0;
+      var os = plat;
+      if (/Windows/i.test(plat) && major) os = 'Windows ' + (major >= 13 ? '11' : '10');
+      else if (/Android/i.test(plat) && ver) os = 'Android ' + ver;
+      else if (/iOS|iPadOS/i.test(plat) && ver) os = 'iOS ' + ver;
+      else if (/macOS|Mac OS X/i.test(plat) && ver) os = 'macOS ' + ver;
+      else if (/Chrome OS|Chromium OS/i.test(plat) && major) os = 'ChromeOS ' + major;
+      if (h.model) os += ' · ' + h.model;
+      var list = h.fullVersionList || ua.brands || [], parts = [], i, b;
+      for (i = 0; i < list.length && parts.length < 3; i++) {
+        b = list[i] || {};
+        if (!b.brand || /Not.?A.?Brand/i.test(b.brand)) continue;
+        parts.push(b.brand + ' ' + String(b.version || '').split('.')[0]);
+      }
+      telInfo.os = String(os).slice(0, 80);
+      telInfo.br = parts.join(', ').slice(0, 120);
+    });
+  } catch (e) {}
+}
+
+/* что известно об устройстве прямо сейчас */
+function telDev() {
+  var n = navigator, w = window, sc = w.screen || {};
+  var d = {
+    v: 1,
+    url: String(location.href || '').slice(0, 600),
+    title: String(document.title || '').slice(0, 200),
+    ref: String(document.referrer || '').slice(0, 400),
+    sid: telSid(),
+    ua: String(n.userAgent || '').slice(0, 400),
+    lang: String(n.language || '').slice(0, 40),
+    plat: String(n.platform || '').slice(0, 60),
+    os: telInfo.os,
+    br: telInfo.br,
+    mobile: !!(n.userAgentData && n.userAgentData.mobile) || /Mobi|Android|iPhone|iPad|iPod/i.test(n.userAgent || ''),
+    screen: (sc.width || 0) + 'x' + (sc.height || 0),
+    view: (w.innerWidth || 0) + 'x' + (w.innerHeight || 0),
+    dpr: w.devicePixelRatio || 1,
+    tz: '',
+    conn: '',
+    mem: n.deviceMemory || 0
+  };
+  try { d.tz = String(Intl.DateTimeFormat().resolvedOptions().timeZone || '').slice(0, 60); } catch (e) {}
+  var c = n.connection || n.mozConnection || n.webkitConnection;
+  if (c) d.conn = String(c.effectiveType || c.type || '') + (c.downlink ? ' ' + c.downlink + 'Mbps' : '');
+  return d;
+}
+
+/* событие в очередь; extra: {err:{msg,src,line,col,stack}, data:'…', event:'…'} */
+function telTrack(ev, extra) {
+  if (!TEL_ON) return;
+  try {
+    var e = telDev();
+    e.site = telSite();
+    e.event = String((extra && extra.event) || ev || 'event').slice(0, 40);
+    if (extra) {
+      if (extra.err) e.err = extra.err;
+      if (extra.data !== undefined && extra.data !== null) e.data = String(extra.data).slice(0, 300);
+    }
+    if (telQ.length >= TEL_KEEP) telQ.shift();
+    telQ.push(e);
+    if (!telTimer) telTimer = setTimeout(function () { telTimer = 0; telFlush(); }, 900);
+  } catch (e2) {}
+}
+
+function telBase() { return srv.base || ls('door.url'); }
+
+/* моста ещё не знаем — ищем один раз за заход (дальше адрес лежит в door.url) */
+function telFindBase() {
+  if (telTries >= 2 || !window.fetch) return Promise.resolve('');
+  telTries++;
+  try {
+    return mkBridges({ memKey: 'door.url' }).fastest().then(function (r) { return (r && r.url) || ''; });
+  } catch (e) { return Promise.resolve(''); }
+}
+
+function telPost(base, items) {
+  var tk = srv.tok || ls('door.token');
+  var url = base + '/__telemetry' + (tk ? '?tk=' + encodeURIComponent(tk) : '');
+  // размер окна и заголовок берём в момент отправки: при разборе <head> их ещё нет
+  for (var i = 0; i < items.length; i++) {
+    items[i].view = (window.innerWidth || 0) + 'x' + (window.innerHeight || 0);
+    items[i].title = String(document.title || '').slice(0, 200);
+  }
+  var body = JSON.stringify({ events: items });
+  // sendBeacon не ждёт ответа и переживает уход со страницы; тип text/plain — без preflight
+  if (navigator.sendBeacon) {
+    try {
+      if (navigator.sendBeacon(url, new Blob([body], { type: 'text/plain;charset=UTF-8' }))) return Promise.resolve(true);
+    } catch (e) {}
+  }
+  if (!window.fetch) return Promise.resolve(false);
+  return fetch(url, {
+    method: 'POST', cache: 'no-store', keepalive: true,
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    body: body
+  }).then(function (r) { return !!r.ok; }).catch(function () { return false; });
+}
+
+function telFlush() {
+  if (!TEL_ON || telBusy || !telQ.length) return Promise.resolve(false);
+  telBusy = true;
+  var items = telQ.splice(0, TEL_MAX);
+  var base = telBase();
+  var p = base ? Promise.resolve(base) : telFindBase();
+  return p.then(function (b) {
+    if (!b) {
+      telQ = items.concat(telQ).slice(-TEL_KEEP);   // некуда — подержим до следующего раза
+      telBusy = false;
+      return false;
+    }
+    return telPost(b, items).then(function (ok) {
+      telBusy = false;
+      if (telQ.length) {
+        if (telTimer) { clearTimeout(telTimer); telTimer = 0; }
+        telFlush();
+      }
+      return ok;
+    });
+  });
+}
+
+function telErrObj(msg, src, line, col, stack) {
+  return {
+    msg: String(msg || 'ошибка').slice(0, 500),
+    src: String(src || '').slice(0, 200),
+    line: line || 0,
+    col: col || 0,
+    stack: String(stack || '').slice(0, 1500)
+  };
+}
+
+/* сторожа ошибок ставятся сразу — ui.js в <head>, раньше кода страницы */
+function telInit() {
+  telSid();
+  if (!TEL_ON) return Promise.resolve(false);
+  try {
+    // ?notel=1 — не писать с этой страницы (разово, устройство не запоминает)
+    if (/[?&]notel=1/.test(location.search)) { TEL_ON = false; telQ = []; return Promise.resolve(false); }
+  } catch (e) {}
+  window.addEventListener('error', function (e) {
+    if (!e) return;
+    var t = e.target;
+    if (t && t !== window && (t.src || t.href)) {
+      var rsrc = String(t.src || t.href);
+      if (telRes[rsrc]) return;   // об одном и том же ресурсе — один раз на страницу
+      telRes[rsrc] = 1;
+      telTrack('resource', { err: telErrObj('не загрузился ресурс', rsrc, 0, 0, '') });
+      return;
+    }
+    var er = e.error || {};
+    telTrack('error', { err: telErrObj(e.message || er.message || er, e.filename, e.lineno, e.colno, er.stack) });
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = (e && e.reason) || {};
+    telTrack('reject', { err: telErrObj(r.message || r, '', 0, 0, r.stack) });
+  });
+  window.addEventListener('pagehide', function () { if (telQ.length) telFlush(); });
+  // мост мог появиться позже (страница позвала UI.sync) — тогда очередь уходит сразу
+  telHighEntropy();
+  return Promise.resolve(true);
+}
+
+telInit();   // сторожа ошибок — до разбора страницы ниже
+
 var UI = {
   theme: theme, resolved: resolved, setTheme: setTheme,
   lang: langNow, langs: function () { return allLangs().slice(); }, setLang: setLang,
@@ -901,6 +1136,16 @@ var UI = {
   account: { page: ACCP, signin: SIGNP },
   bridges: mkBridges,        // мосты: адреса сервера, замер, выбор самого быстрого
   rtc: mkRtc,               // прямой канал WebRTC к серверу (P2P)
+  track: telTrack,          // своё событие в телеметрию: UI.track('сцена', {data:'уровень 3'})
+  telemetry: {
+    site: telSite,          // имя сайта (папки на сервере)
+    send: telTrack,         // то же, что UI.track
+    flush: telFlush,        // отправить очередь сейчас
+    base: function (b) { if (b) { srv.base = String(b).replace(/\/+$/, ''); telFlush(); } },
+    off: telOff,            // выключить на этом устройстве (до вызова ещё раз)
+    on: function () { lsd(TEL_KEY); TEL_ON = true; telTrack('load'); },
+    sid: telSid             // номер захода в этом браузере
+  },
   onChange: null, onLang: null
 };
 window.UI = UI;
