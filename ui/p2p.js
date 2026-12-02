@@ -25,6 +25,28 @@
  * ЗВУК И ВИДЕО (по желанию): room.invite({ stream: stream }) и P2P.join(code, { stream: s }).
  * Тогда в коде едет полное описание соединения (код длиннее, ~700 знаков) — это нормально.
  *
+ * ФАЙЛЫ (по желанию): у комнаты есть sendFile, у приёма — событие 'file-offer'.
+ *   var tx = room.sendFile(file, { to: guestId });      // хозяин → гостю
+ *   var tx = mem.sendFile(file);                        // гость → хозяину
+ *   room.on('file-offer', function (rx) {               // пришло предложение файла
+ *     rx.name, rx.size, rx.from;                        //   что, сколько, от кого
+ *     rx.accept();                                      //   взять (спросит, куда писать)
+ *     rx.decline();                                     //   или отказаться
+ *   });
+ * Файл идёт кусками по 64 КБ по своему каналу и НЕ читается в память целиком:
+ * 2 ГБ проходят потоком. Своё у tx: sent, size, speed, state, cancel(); у rx: got,
+ * size, speed, state, cancel() и события 'start', 'progress', 'done', 'fail',
+ * 'decline', 'paused'. На приёме куски сразу уходят на диск (File System Access),
+ * а в браузерах без него копятся в Blob и в конце отдаются ссылкой на скачивание.
+ *
+ * ПРОДОЛЖЕНИЕ: если связь оборвалась, приём не выбрасывается — он замирает
+ * ('paused') с уже открытым файлом, и когда те же двое сойдутся снова и тот же файл
+ * предложат заново (то же имя, размер и дата), приёмник отвечает «у меня уже есть N
+ * байт» (в ответе fa едет back), а отправитель начинает с этого места. Пока окно
+ * открыто — ничего не теряется; после перезагрузки страницы продолжения нет.
+ *
+ * Передача идёт по прямому пути: гость ↔ хозяин (гость гостю — не через третьего).
+ *
  * ОГРАНИЧЕНИЯ (честно)
  *   * без TURN мобильный интернет (CGNAT) и строгий NAT могут не пропустить прямой путь —
  *     соединение не сложится; P2P.diagnose() объяснит причину (P2P.turn(...) добавляет ретранслятор);
@@ -42,9 +64,24 @@
   var TAG = 'P2P1.';              // метка формата кода: P2P1.<режим><данные>
   var CH_MSG = 'msg';             // надёжный канал (с повторами, по порядку)
   var CH_FAST = 'fast';           // быстрый: без повторов и без порядка (игры)
+  var CH_FILE = 'file';           // файлы: надёжно и по порядку, двоичными кусками
   var T_OPEN = 20000;             // сколько ждём открытия канала после обмена кодами
   var T_HI = 8000;                // сколько ждём «здравствуй» от гостя
   var PING = 5000;                // пульс, чтобы NAT не забыл про нас
+
+  // файлы: кусок, сколько держим в буфере канала, сколько ждём «принимаю»
+  var XHEAD = 9;                  // вид (1) + номер передачи (4) + номер куска (4)
+  var XCHUNK = 64 * 1024;         // SCTP пропускает до 256 КБ на сообщение
+  var XHI = 4 * 1024 * 1024;      // больше этого в буфер канала не льём
+  var XLO = 1 * 1024 * 1024;      // и ждём, пока он не спустится сюда
+  var XWAIT = 120000;             // сколько ждём ответа на предложение файла
+  var xid = 0;                    // номера передач
+  var FRES = {};                  // что принято не до конца: ключ — имя|размер|дата, значение — Recv
+
+  // подпись файла: одинаковый файл — одна подпись, даже в новом соединении
+  function sigOf(p) {
+    return String(p.n || '') + '|' + String(p.s || 0) + '|' + String(p.lm || 0) + '|' + String(p.m || '');
+  }
 
   // вместимость QR (байты, уровень исправления M): версия → сколько влезает
   var QRCAP = [0, 14, 26, 42, 62, 84, 106, 122, 152, 180, 213, 251, 287, 331, 362, 412,
@@ -248,6 +285,8 @@
     this.pc = null;
     this.msg = null;
     this.fast = null;
+    this.file = null;
+    this.xfer = null;              // счёт файлов (Xfer) — заводится вместе с каналом
     this.queue = [];
     this.opened = false;
     this.state = 'new';
@@ -282,8 +321,10 @@
   };
 
   Link.prototype.wire = function (dc) {
-    var self = this, fast = dc.label === CH_FAST;
-    if (fast) this.fast = dc; else this.msg = dc;
+    var self = this, fast = dc.label === CH_FAST, isFile = dc.label === CH_FILE;
+    if (isFile) { this.file = dc; xferOf(this); }
+    else if (fast) this.fast = dc;
+    else this.msg = dc;
     dc.binaryType = 'arraybuffer';
     dc.onopen = function () {
       if (self.opened) return;
@@ -293,7 +334,17 @@
     };
     dc.onclose = function () { self.emit('closed', 'канал закрыт'); };
     dc.onmessage = function (e) {
-      var v = e.data, p;
+      var v = e.data, p, c;
+      if (isFile) {                                   // файлы: строки — служебные, байты — куски
+        if (typeof v === 'string') {
+          try { p = JSON.parse(v); } catch (err) { return; }
+          self.emit('file-ctl', p);
+        } else {
+          c = chunkOf(v);
+          if (c) self.emit('chunk', c);
+        }
+        return;
+      }
       if (typeof v === 'string') {
         try { p = JSON.parse(v); } catch (err) { p = { t: 'd', v: v }; }
       } else {
@@ -343,6 +394,7 @@
     this.build();
     this.wire(this.pc.createDataChannel(CH_MSG, { ordered: true }));
     this.wire(this.pc.createDataChannel(CH_FAST, { ordered: false, maxRetransmits: 0 }));
+    this.wire(this.pc.createDataChannel(CH_FILE, { ordered: true }));
     return this.pc.createOffer()
       .then(function (o) { return self.pc.setLocalDescription(o); })
       .then(function () { return self.gather(); })
@@ -385,6 +437,345 @@
     try { if (this.fast) this.fast.close(); } catch (e) {}
     try { if (this.pc) this.pc.close(); } catch (e) {}
     this.state = 'closed';
+    return this;
+  };
+
+  /* -------------------------------------------------------------------- файлы
+   *
+   * Третий канал (CH_FILE) — только под файлы: строки в нём служебные (JSON),
+   * байты — куски файла с девятибайтным заголовком. Файл читается слайсами
+   * по 64 КБ и никогда не лежит в памяти целиком: принимающая сторона сразу
+   * пишет на диск. Канал держит не больше XHI байт, поэтому скорость подстраивается
+   * под медленную сторону сама (bufferedAmount / bufferedamountlow).
+   */
+
+  // двоичное сообщение → кусок файла (без копирования байтов)
+  function chunkOf(ab) {
+    var u, v;
+    if (!ab || ab.byteLength <= XHEAD) return null;
+    u = new Uint8Array(ab);
+    if (u[0] !== 1) return null;
+    v = new DataView(ab);
+    return { x: v.getUint32(1), i: v.getUint32(5), data: u.subarray(XHEAD) };
+  }
+
+  function xferOf(link) {
+    return link.xfer || (link.xfer = new Xfer(link));
+  }
+
+  // счёт файлов одного соединения: что я отдаю (out) и что принимаю (inc)
+  function Xfer(link) {
+    var self = this;
+    this.link = link;
+    this.out = {};
+    this.inc = {};
+    link.on('file-ctl', function (p) { self.ctlIn(p); });
+    link.on('chunk', function (c) { self.chunk(c); });
+    link.on('closed', function () { self.pauseAll('closed'); });
+    link.on('failed', function () { self.pauseAll('closed'); });
+  }
+
+  // соединение кончилось: отдачи — в ошибку, приёмы — на паузу (их можно продолжить)
+  Xfer.prototype.pauseAll = function (why) {
+    var k;
+    for (k in this.out) this.fail(k, why || 'closed', false);
+    for (k in this.inc) if (this.inc[k] && this.inc[k].state === 'run') this.inc[k].pause(why || 'closed');
+  };
+
+  // служебный пакет — по тому же каналу, что и куски
+  Xfer.prototype.ctl = function (p) {
+    var dc = this.link.file;
+    if (!dc || dc.readyState !== 'open') return false;
+    try { dc.send(JSON.stringify(p)); return true; } catch (e) { return false; }
+  };
+
+  Xfer.prototype.ctlIn = function (p) {
+    var id = p.x, tx = this.out[id], rx = this.inc[id];
+    if (p.t === 'fo') {                              // предлагают файл
+      if (rx) return;
+      rx = resumeOf(this, p);                        // тот же файл, часть уже принята
+      if (!rx) { rx = new Recv(this, id, p); this.inc[id] = rx; }
+      this.link.emit('file-offer', rx);
+    } else if (p.t === 'fa') {                        // приняли — льём (с продолжения, если back)
+      if (tx) this.run(tx, Number(p.back) || 0);
+    } else if (p.t === 'fno') {                       // отказались
+      if (tx) this.fail(id, 'declined', false);
+    } else if (p.t === 'fd') {                        // всё дошло
+      if (rx) rx.finish();
+    } else if (p.t === 'fx') {                        // отменили
+      if (tx) this.fail(id, p.w || 'cancelled', false);
+      if (rx) rx.abort(p.w || 'cancelled');
+    }
+  };
+
+  // то же самое имя, размер и дата и часть уже на диске — отдадим этот приём заново
+  function resumeOf(xfer, p) {
+    var rx = FRES[sigOf(p)], old, size = Number(p.s) || 0;
+    if (!rx || !rx.sink || !rx.got || rx.got >= size) return null;
+    old = rx.id;
+    delete xfer.inc[old];                            // старый номер был из другого соединения
+    rx.xfer = xfer;
+    rx.id = p.x;
+    rx.resume = 1;
+    xfer.inc[p.x] = rx;
+    return rx;
+  }
+
+  Xfer.prototype.chunk = function (c) {
+    var rx = this.inc[c.x];
+    if (rx) rx.push(c);
+  };
+
+  // закончить неудачей: сказать собеседнику (если tell) и забыть передачу
+  Xfer.prototype.fail = function (id, why, tell) {
+    var tx = this.out[id];
+    if (tell !== false) this.ctl({ t: 'fx', x: id, w: why || '' });
+    if (!tx) return;
+    delete this.out[id];
+    clearTimeout(tx.timer);
+    tx.state = 'fail';
+    tx.why = why || '';
+    if (tx.onFail) tx.onFail(why || '');
+  };
+
+  // отдать файл: сперва предложение, льём только после «принимаю»
+  Xfer.prototype.send = function (file, o) {
+    var self = this, id = ++xid, tx;
+    o = o || {};
+    tx = {
+      id: id, file: file, name: String(file.name || 'file'),
+      size: Number(file.size) || 0, type: file.type || '',
+      lm: Number(file.lastModified) || 0,
+      peer: o.peer || null, sent: 0, back: 0, speed: 0, state: 'offer', why: '',
+      onProgress: o.onProgress || null, onDone: o.onDone || null, onFail: o.onFail || null,
+      cancel: function () { self.fail(id, 'cancelled'); }
+    };
+    this.out[id] = tx;
+    this.ctl({ t: 'fo', x: id, n: tx.name, s: tx.size, m: tx.type, lm: tx.lm });
+    tx.timer = setTimeout(function () { self.fail(id, 'no-answer', false); }, XWAIT);
+    return tx;
+  };
+
+  // чтение и отправка кусков; from — сколько собеседник уже принял (продолжение)
+  Xfer.prototype.run = function (tx, from) {
+    var self = this, off = 0, seq = 0, last = 0, lastT = 0, started = 0, startOff = 0;
+    if (tx.state !== 'offer') return;
+    clearTimeout(tx.timer);
+    off = Math.max(0, Math.min(Math.floor((Number(from) || 0) / XCHUNK) * XCHUNK, tx.size));
+    seq = off / XCHUNK;
+    startOff = off;
+    tx.back = off;
+    tx.sent = off;
+    tx.state = 'run';
+    started = Date.now();
+    function step() {
+      var dc = self.link.file, now;
+      if (tx.state !== 'run') return;
+      if (off >= tx.size) {                          // всё отдано
+        self.ctl({ t: 'fd', x: tx.id });
+        tx.state = 'done';
+        tx.sent = tx.size;
+        delete self.out[tx.id];
+        if (tx.onProgress) tx.onProgress(tx);
+        if (tx.onDone) tx.onDone(tx);
+        return;
+      }
+      if (!dc || dc.readyState !== 'open') { self.fail(tx.id, 'closed'); return; }
+      if (dc.bufferedAmountLowThreshold !== XLO) dc.bufferedAmountLowThreshold = XLO;
+      if (dc.bufferedAmount > XHI) {                 // канал полон — ждём разгрузки
+        dc.addEventListener('bufferedamountlow', function once() {
+          dc.removeEventListener('bufferedamountlow', once);
+          setTimeout(step, 0);
+        });
+        return;
+      }
+      tx.file.slice(off, Math.min(off + XCHUNK, tx.size)).arrayBuffer().then(function (ab) {
+        if (tx.state !== 'run') return;
+        if (!self.frame(tx.id, seq, ab)) { self.fail(tx.id, 'closed'); return; }
+        seq++;
+        off += ab.byteLength;
+        tx.sent = off;
+        now = Date.now();
+        if (now - lastT > 250 && now - started > 400) {
+          tx.speed = now > started ? (off - startOff) * 1000 / (now - started) : 0;
+          last = off; lastT = now;
+          if (tx.onProgress) tx.onProgress(tx);
+        }
+        step();
+      }, function () { self.fail(tx.id, 'read'); });
+    }
+    step();
+  };
+
+  // кусок в канал: 9 байт заголовка + байты файла
+  Xfer.prototype.frame = function (id, seq, buf) {
+    var dc = this.link.file, u, v;
+    if (!dc || dc.readyState !== 'open') return false;
+    u = new Uint8Array(XHEAD + buf.byteLength);
+    v = new DataView(u.buffer);
+    u[0] = 1;
+    v.setUint32(1, id);
+    v.setUint32(5, seq);
+    u.set(new Uint8Array(buf), XHEAD);
+    try { dc.send(u); return true; } catch (e) { return false; }
+  };
+
+  /* ------------------------------------------------------------- приём файла */
+
+  function Recv(xfer, id, p) {
+    this.xfer = xfer;
+    this.id = id;
+    this.name = String(p.n || 'file');
+    this.size = Number(p.s) || 0;
+    this.type = String(p.m || '');
+    this.lm = Number(p.lm) || 0;
+    this.sig = sigOf(p);                             // тот же файл узнаём по имени, размеру и дате
+    this.from = String(p.f || '');
+    this.fromName = '';
+    this.got = 0;
+    this.speed = 0;
+    this.state = 'offer';
+    this.resume = 0;
+    this.why = '';
+    this.url = '';
+    this.sink = null;
+    this.parts = null;
+    this.chain = Promise.resolve();
+    emitter(this);
+  }
+
+  // принять: сразу выбираем куда писать (окно выбора файла или память)
+  Recv.prototype.accept = function (o) {
+    var self = this;
+    o = o || {};
+    if (this.state === 'paused' && this.sink) {      // продолжаем: приёмник уже открыт
+      this.state = 'run';
+      this.speed = 0;
+      this.last = this.got;
+      this.lastT = Date.now();
+      this.t0 = Date.now();
+      this.xfer.ctl({ t: 'fa', x: this.id, back: this.got });
+      this.emit('start', this);
+      return Promise.resolve(this);
+    }
+    if (this.state !== 'offer') return Promise.resolve(this);
+    this.state = 'open';
+    return this.sinkFor(o).then(function () {
+      self.state = 'run';
+      self.t0 = Date.now();
+      self.xfer.ctl({ t: 'fa', x: self.id, back: 0 });
+      self.emit('start', self);
+      return self;
+    }, function (e) {
+      self.state = 'offer';
+      self.decline('nosink');
+      throw e;
+    });
+  };
+
+  // куда писать: выбранный файл на диске, свой приёмник или память браузера
+  // (showSaveFilePicker вызывается сразу из нажатия — иначе браузер не даст окна)
+  Recv.prototype.sinkFor = function (o) {
+    var self = this;
+    if (o.sink) { this.sink = o.sink; return Promise.resolve(); }
+    if (global.showSaveFilePicker) {
+      return global.showSaveFilePicker({ suggestedName: this.name }).then(function (h) {
+        return h.createWritable();
+      }).then(function (w) {
+        self.sink = {
+          file: 1,
+          write: function (b) { return w.write(b); },
+          close: function () { return w.close(); },
+          abort: function () { try { return w.abort ? w.abort() : w.close(); } catch (e) {} }
+        };
+      });
+    }
+    this.parts = [];
+    this.sink = {
+      file: 0,
+      write: function (b) { self.parts.push(b.slice ? new Blob([b]) : b); return Promise.resolve(); },
+      close: function () { return Promise.resolve(); },
+      abort: function () {}
+    };
+    return Promise.resolve();
+  };
+
+  // пришёл кусок: пишем по очереди, чтобы не набивать память
+  Recv.prototype.push = function (c) {
+    var self = this, now;
+    if (this.state !== 'run') return;
+    this.got += c.data.byteLength;
+    this.chain = this.chain.then(function () { return self.sink.write(c.data); })
+      .then(null, function () { self.abort('write'); });
+    now = Date.now();
+    if (now - (this.lastT || 0) > 250) {
+      this.speed = this.lastT ? (this.got - (this.last || 0)) * 1000 / (now - this.lastT) : 0;
+      this.last = this.got;
+      this.lastT = now;
+      this.emit('progress', this);
+    }
+  };
+
+  // соединение оборвалось: не теряем принятое — ставим на паузу и помним в FRES
+  Recv.prototype.pause = function (why) {
+    if (this.state !== 'run') return this;
+    this.state = 'paused';
+    this.why = why || 'closed';
+    this.speed = 0;
+    FRES[this.sig] = this;
+    this.emit('paused', this);
+    return this;
+  };
+
+  // собеседник сказал, что всё отдал: дописываем, закрываем, отдаём ссылку
+  Recv.prototype.finish = function () {
+    var self = this;
+    if (this.state !== 'run') return this;
+    if (this.got < this.size) { this.pause('short'); return this; }
+    this.chain = this.chain.then(function () { return self.sink.close(); })
+      .then(function () {
+        delete self.xfer.inc[self.id];
+        delete FRES[self.sig];
+        self.state = 'done';
+        self.save();
+        self.emit('done', self);
+      }, function () { self.abort('write'); });
+    return this;
+  };
+
+  // с диска файл уже лежит; из памяти — делаем ссылку на скачивание
+  Recv.prototype.save = function () {
+    var blob;
+    if (!this.sink || this.sink.file) return this;
+    blob = new Blob(this.parts || [], { type: this.type || 'application/octet-stream' });
+    this.parts = null;
+    if (blob.size) this.size = blob.size;
+    this.url = URL.createObjectURL(blob);
+    return this;
+  };
+
+  Recv.prototype.decline = function (why) {
+    if (this.state !== 'offer') return this;
+    this.state = 'no';
+    delete this.xfer.inc[this.id];
+    this.xfer.ctl({ t: 'fno', x: this.id, w: why || '' });
+    this.emit('decline', why || '');
+    return this;
+  };
+
+  Recv.prototype.cancel = function () {
+    this.xfer.ctl({ t: 'fx', x: this.id, w: 'cancelled' });
+    return this.abort('cancelled');
+  };
+
+  Recv.prototype.abort = function (why) {
+    if (this.state === 'done' || this.state === 'fail') return this;
+    this.state = 'fail';
+    this.why = why || '';
+    delete this.xfer.inc[this.id];
+    delete FRES[this.sig];                              // отменили — продолжать не с чего
+    try { if (this.sink && this.sink.abort) this.sink.abort(); } catch (e) {}
+    this.emit('fail', this.why);
     return this;
   };
 
@@ -502,6 +893,11 @@
       }
     });
     link.on('track', function (e) { self.emit('track', { peer: peer, stream: e.stream, track: e.track }); });
+    link.on('file-offer', function (rx) {            // гость предлагает файл
+      rx.from = peer ? peer.id : '';
+      rx.fromName = peer ? peer.name : '';
+      self.emit('file-offer', rx);
+    });
     link.on('open', function () {
       hi = setTimeout(function () {
         if (!peer) { link.close(); delete self.invites[inv.id]; }
@@ -545,6 +941,19 @@
     return this;
   };
 
+  // файл гостю: to — id гостя; без to — единственному (или первому)
+  Host.prototype.sendFile = function (file, o) {
+    var peer = null, i;
+    o = o || {};
+    if (o.to) {
+      for (i = 0; i < this.peers.length; i++) if (this.peers[i].id === o.to) peer = this.peers[i];
+    } else {
+      peer = this.peers[0] || null;
+    }
+    if (!peer) throw fail('no-peer', 'нет живого соединения с этим человеком');
+    return peer.sendFile(file, o);
+  };
+
   Host.prototype.close = function () {
     var i, k;
     clearInterval(this.timer);
@@ -570,6 +979,11 @@
   }
   Peer.prototype.send = function (v) { return this.link.send({ t: 'd', v: v, f: this.id }, false); };
   Peer.prototype.sendFast = function (v) { return this.link.send({ t: 'd', v: v, f: this.id }, true); };
+  Peer.prototype.sendFile = function (file, o) {
+    o = o || {};
+    o.peer = this.id;
+    return xferOf(this.link).send(file, o);
+  };
   Peer.prototype.close = function () {
     var room = this.room, i = room.peers.indexOf(this);
     try { this.link.send({ t: 'bye' }, false); } catch (e) {}
@@ -612,6 +1026,11 @@
       if (p.t === 'd') self.emit('message', { from: p.f || 'host', data: p.v, fast: true });
     });
     this.link.on('track', function (e) { self.emit('track', { peer: 'host', stream: e.stream, track: e.track }); });
+    this.link.on('file-offer', function (rx) {        // хозяин предлагает файл
+      rx.from = 'host';
+      rx.fromName = self.hostName || 'host';
+      self.emit('file-offer', rx);
+    });
     this.link.on('closed', function (e) { self.emit('closed', e); });
     this.link.on('failed', function () { self.emit('failed', 'сеть разорвала канал'); });
   };
@@ -619,6 +1038,11 @@
   Member.prototype.send = function (v) { return this.link.send({ t: 'd', v: v }, false); };
   Member.prototype.sendFast = function (v) { return this.link.send({ t: 'd', v: v }, true); };
   Member.prototype.sendTo = function (id, v) { return this.link.send({ t: 'd', v: v, to: id }, false); };
+  Member.prototype.sendFile = function (file, o) {
+    o = o || {};
+    o.peer = 'host';
+    return xferOf(this.link).send(file, o);
+  };
   Member.prototype.close = function () {
     try { this.link.send({ t: 'bye' }, false); } catch (e) {}
     this.link.close();
@@ -666,7 +1090,7 @@
   /* ------------------------------------------------------------------- наружу */
 
   var P2P = {
-    version: '1.1.0',
+    version: '1.2.0',
     TAG: TAG,
     Link: Link,
 
