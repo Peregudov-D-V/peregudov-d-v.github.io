@@ -1086,7 +1086,7 @@ function telFlush() {
 
 function telErrObj(msg, src, line, col, stack) {
   return {
-    msg: String(msg || 'ошибка').slice(0, 500),
+    msg: String(msg || 'error').slice(0, 500),
     src: String(src || '').slice(0, 200),
     line: line || 0,
     col: col || 0,
@@ -1109,7 +1109,7 @@ function telInit() {
       var rsrc = String(t.src || t.href);
       if (telRes[rsrc]) return;   // об одном и том же ресурсе — один раз на страницу
       telRes[rsrc] = 1;
-      telTrack('resource', { err: telErrObj('не загрузился ресурс', rsrc, 0, 0, '') });
+      telTrack('resource', { err: telErrObj('resource failed to load', rsrc, 0, 0, '') });
       return;
     }
     var er = e.error || {};
