@@ -47,6 +47,14 @@
  *
  * Передача идёт по прямому пути: гость ↔ хозяин (гость гостю — не через третьего).
  *
+ * КОРОТКИЙ КОД (когда сервер включён). Рукопожатие — это ~300 знаков на двоих, а на
+ * пятерых уже нет. Если сервер проекта жив, страница говорит P2P.signal(адрес) — тогда
+ * приглашение и ответ ходят через него, а человеку остаётся 6 знаков:
+ *   хозяин: var inv = await room.invite();   // inv.room === 'AB23CD', гость ждёт сам
+ *   гость:  var g  = await P2P.join('AB23CD');   // ответ уходит на сервер сам
+ * Данные по-прежнему идут напрямую, мимо сервера: через него проходит только рукопожатие
+ * (~3 КБ) и сразу забывается. Сервера нет — P2P.signal(''), и всё как раньше, кодами.
+ *
  * ОГРАНИЧЕНИЯ (честно)
  *   * без TURN мобильный интернет (CGNAT) и строгий NAT могут не пропустить прямой путь —
  *     соединение не сложится; P2P.diagnose() объяснит причину (P2P.turn(...) добавляет ретранслятор);
@@ -55,7 +63,8 @@
  *   * при обрыве связи рукопожатие нужно повторить (коды снова).
  *
  * ОШИБКИ: Error с полем .code ('not-code', 'bad-code', 'not-offer', 'not-answer',
- * 'no-invites', 'many-invites', 'timeout', 'no-rtc', 'no-unzip') и .message по-русски.
+ * 'no-invites', 'many-invites', 'timeout', 'no-rtc', 'no-unzip', 'no-room', 'no-signal')
+ * и .message по-русски.
  */
 
 (function (global) {
@@ -100,6 +109,9 @@
   };
   var conf = { name: '', page: '' };
 
+  // сервер для короткого кода: адрес моста (пусто — коды передаются руками)
+  var SIG = { url: '' };
+
   /* ------------------------------------------------------------------ мелочи */
 
   function rid(n) {
@@ -137,6 +149,40 @@
       return obj;
     };
     return obj;
+  }
+
+  /* --------------------------------------------- короткий код через сервер */
+
+  // код комнаты на сервере — 6 знаков без похожих друг на друга (как в signal.cs)
+  function isRoomCode(c) {
+    c = String(c || '').trim().toUpperCase();
+    return c.length === 6 && /^[A-HJ-NP-Z2-9]{6}$/.test(c);
+  }
+
+  // запрос к серверу: обычный текст с JSON — так нет предварительного запроса браузера
+  // (localhost.run рубит preflight, а с text/plain его не бывает)
+  function sigCall(method, path, data, ms) {
+    if (!SIG.url) return Promise.reject(fail('no-signal', 'сервер выключен — коды передаются руками'));
+    var ctl = global.AbortController ? new global.AbortController() : null;
+    var init = {
+      method: method, cache: 'no-store', credentials: 'omit',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      signal: ctl ? ctl.signal : undefined
+    };
+    if (data) init.body = JSON.stringify(data);
+    var req = global.fetch(SIG.url + path, init).then(function (r) {
+      return r.text().then(function (t) {
+        var j = {};
+        try { j = JSON.parse(t || '{}'); } catch (e) { j = {}; }
+        j.status = r.status;
+        j.ok = r.status >= 200 && r.status < 300;
+        return j;
+      });
+    }, function () { return { status: 0, ok: false }; });
+    if (!ms) return req;
+    return Promise.race([req, new Promise(function (res) {
+      setTimeout(function () { res({ status: 0, ok: false, late: 1 }); }, ms);
+    })]);
   }
 
   /* ------------------------------------------------------ код: base64 и сжатие */
@@ -823,7 +869,44 @@
       if (o.av) link.addKinds(o.av === true ? ['audio', 'video'] : o.av);
     }
     return link.offer({ i: id, n: this.name })
-      .then(function (code) { inv.code = code; return inv; });
+      .then(function (code) {
+        inv.code = code;
+        if (!SIG.url || o.manual) return inv;      // сервер выключен — коды руками
+        return sigCall('POST', '/__sig/offer', { sdp: code }, 12000).then(function (r) {
+          if (!r || !r.room) return inv;
+          inv.room = String(r.room).toUpperCase();
+          inv.quick = true;
+          self.watchRoom(inv);                    // ответ гостя придёт сам
+          return inv;
+        }, function () { return inv; });
+      });
+  };
+
+  // хозяин ждёт, когда гость пришлёт ответ через сервер, и сразу вводит его в дело
+  Host.prototype.watchRoom = function (inv) {
+    var self = this, stop = false;
+    inv.stopRoom = function () { stop = true; };
+    function again() {
+      if (stop || self.closed || !inv.room) return Promise.resolve(null);
+      return sigCall('GET', '/__sig/answer?room=' + encodeURIComponent(inv.room) + '&wait=20', null, 26000)
+        .then(function (r) {
+          if (r && r.status === 404) {            // комната ушла (сервер перезапустился)
+            stop = true;
+            self.emit('room-gone', inv);
+            return null;
+          }
+          if (r && r.sdp) {
+            stop = true;
+            return self.accept(r.sdp, inv).then(function (peer) { return peer; }, function (e) {
+              self.emit('room-fail', { inv: inv, err: e });
+              return null;
+            });
+          }
+          return again();
+        }, function () { return again(); });
+    }
+    inv.pickup = again();
+    return inv.pickup;
   };
 
   // принять код ответа: найдёт, к какому приглашению он относится
@@ -1050,6 +1133,29 @@
     return this;
   };
 
+  // гость: долгий код приглашения → код-ответ (одно соединение на одну попытку)
+  function joinCode(code, o) {
+    o = o || {};
+    return unpack(code).then(function (remote) {
+      var link, mem;
+      if (remote.t !== 'offer') throw fail('not-offer', 'это не приглашение — нужен код хозяина комнаты');
+      link = new Link();
+      mem = new Member(link, o);
+      mem.inviteId = remote.i || '';
+      mem.hostName = remote.n || '';
+      link.inviteId = mem.inviteId;
+      if (o.stream || o.av) {
+        link.build();
+        if (o.stream) link.addStream(o.stream);
+        if (o.av) link.addKinds(o.av === true ? ['audio', 'video'] : o.av);
+      }
+      return link.answer(remote, { i: mem.inviteId }).then(function (txt) {
+        mem.code = txt;
+        return Promise.resolve(mem);
+      });
+    });
+  }
+
   /* ------------------------------------------------------------ проверка сети */
 
   function diagnose(t) {
@@ -1090,34 +1196,31 @@
   /* ------------------------------------------------------------------- наружу */
 
   var P2P = {
-    version: '1.2.0',
+    version: '1.3.0',
     TAG: TAG,
     Link: Link,
 
     // хозяин комнаты (и на двоих тоже: приглашений можно сделать сколько нужно)
     host: function (o) { return new Host(o); },
 
-    // гость: разобрать приглашение и получить свой код-ответ
+    // гость: разобрать приглашение и получить свой код-ответ.
+    // Вместо длинного кода можно дать короткий код комнаты (6 знаков) — тогда
+    // приглашение и ответ ходят через сервер, если он включён (P2P.signal).
     join: function (code, o) {
-      o = o || {};
-      return unpack(code).then(function (remote) {
-        var link, mem;
-        if (remote.t !== 'offer') throw fail('not-offer', 'это не приглашение — нужен код хозяина комнаты');
-        link = new Link();
-        mem = new Member(link, o);
-        mem.inviteId = remote.i || '';
-        mem.hostName = remote.n || '';
-        link.inviteId = mem.inviteId;
-        if (o.stream || o.av) {
-          link.build();
-          if (o.stream) link.addStream(o.stream);
-          if (o.av) link.addKinds(o.av === true ? ['audio', 'video'] : o.av);
-        }
-        return link.answer(remote, { i: mem.inviteId }).then(function (txt) {
-          mem.code = txt;
-          return Promise.resolve(mem);
+      var c = String(code || '').trim();
+      if (!SIG.url || !isRoomCode(c)) return joinCode(c, o);
+      return sigCall('GET', '/__sig/offer?room=' + encodeURIComponent(c.toUpperCase()), null, 20000)
+        .then(function (r) {
+          if (!r || !r.sdp) throw fail('no-room', 'комната ' + c.toUpperCase() + ' не нашлась — хозяин закрыл страницу или код устарел');
+          return joinCode(r.sdp, o).then(function (mem) {
+            mem.room = c.toUpperCase();
+            mem.posted = sigCall('POST', '/__sig/answer', { room: mem.room, sdp: mem.code }, 20000);
+            mem.posted.then(function (x) {
+              if (x && x.status === 409) mem.emit('busy');   // в эту комнату уже вошли
+            }, function () {});
+            return mem;
+          });
         });
-      });
     },
 
     // низкий уровень: одно соединение, два канала
@@ -1148,10 +1251,19 @@
     setName: function (n) { conf.name = String(n || ''); return P2P; },
     setPage: function (p) { conf.page = String(p || ''); return P2P; },
 
+    // сервер для короткого кода: адрес моста или '' — тогда только коды руками
+    signal: function (url) {
+      if (url === undefined) return SIG.url;
+      SIG.url = String(url || '').replace(/\/+$/, '');
+      return P2P;
+    },
+
     // ссылка на страницу с кодом в конце — удобно отправить в мессенджере
+    // (короткий код комнаты — #r=…, длинное приглашение — #j=…)
     link_to: function (code, page) {
       var base = String(page || conf.page || (global.location && location.href) || '').split('#')[0];
-      return base + '#j=' + code;
+      var c = String(code || '').trim();
+      return base + (isRoomCode(c) ? '#r=' : '#j=') + c;
     },
 
     support: function () {
