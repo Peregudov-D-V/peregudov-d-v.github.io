@@ -1172,6 +1172,27 @@
     { "p": "dperegudov61.github.io/ui/README.md", "k": "edit", "n": "how to use and switch off the records", "nRu": "как пользоваться и как выключить записи" },
     { "p": "webserver/docs/ARCHITECTURE.md", "k": "edit", "n": "what is collected and where it lies", "nRu": "что собирается и где лежит" }
    ]
+  },
+  {
+   "id": "p2p-files",
+   "date": "2026-12-02",
+   "area": "apps",
+   "w": "big",
+   "title": "The direct room carries files — gigabytes included",
+   "titleRu": "Прямая комната носит файлы — и гигабайты тоже",
+   "note": "The direct channel could carry messages and games but not files: a data channel takes 256 KB per message, and reading a file into memory ends at the first gigabyte. Files now go through a third channel of their own in 64 KB pieces with a nine-byte header, so chat is not stuck behind them. Neither side ever holds the file whole: the sender slices it, the receiver writes each piece to disk at once (the browser asks where to save before the first byte); in a browser without a file picker the pieces gather in a Blob and come out as a download link at the end. The channel never keeps more than four megabytes in flight, so the stream follows the slower side by itself and memory does not grow — a 256 MB transfer measured eight megabytes a second in one browser and left the heap flat. The receiver answers first — accept or decline — and then sees progress, speed and the time left, and either side can stop it. A file goes only along a direct path, guest to host or host to guest: pushing it through a third browser would break both the stream and the memory. The room page got a files block with a recipient list for the host. A broken connection no longer wastes gigabytes: the receive freezes with its file still open, and when the same two meet again and the same file is offered, the receiver says how much it already has and the sender carries on from that byte — the browser's own handshake is repeated either way, and the interruption lives as long as the tab does.",
+   "noteRu": "Прямой канал возил сообщения и игры, но не файлы: канал данных берёт 256 КБ на сообщение, а чтение файла в память кончается на первом же гигабайте. Теперь файлы идут своим третьим каналом, кусками по 64 КБ с девятибайтным заголовком, и чат за ними не стоит. Ни одна сторона не держит файл целиком: отправитель режет его на куски, получатель каждый кусок сразу пишет на диск (браузер спрашивает, куда сохранять, ещё до первого байта); там, где окна выбора файла нет, куски копятся в Blob и в конце выходят ссылкой на скачивание. В канале висит не больше четырёх мегабайт, поэтому поток сам подстраивается под медленную сторону, а память не растёт: передача 256 МБ в одном браузере шла восемь мегабайт в секунду и оставила кучу на месте. Получатель сначала отвечает — принять или отказаться, — а потом видит ход, скорость и сколько осталось, и любая сторона может это остановить. Файл идёт только по прямому пути — гость хозяину или хозяин гостю: пускать его через третьего — сломать и поток, и память. На странице комнаты появился раздел «Файлы», а у хозяина ещё и выбор, кому отдавать. Оборванная связь больше не тратит гигабайты зря: приём замирает с уже открытым файлом, и когда те же двое снова сходятся и тот же файл предлагают заново, приёмник говорит, сколько у него уже есть, а отправитель идёт с этого байта — рукопожатие всё равно повторяется, а продолжение живёт, пока открыто окно.",
+   "depends": ["p2p-room", "webrtc-p2p"],
+   "files": [
+    { "p": "dperegudov61.github.io/ui/p2p.js", "k": "edit", "n": "a third channel, pieces with a header, disk writing, backpressure, progress and cancel — sendFile and the file-offer event", "nRu": "третий канал, куски с заголовком, запись на диск, сдержка потока, ход и отмена — sendFile и событие file-offer" },
+    { "p": "dperegudov61.github.io/ui/README.md", "k": "edit", "n": "how to send and receive a file, what it cannot do", "nRu": "как отдать и принять файл и чего он не умеет" },
+    { "p": "mini-apps/apps/p2p/index.html", "k": "edit", "n": "a files block in the room: recipient, the file itself, the send button and a list of transfers", "nRu": "раздел «Файлы» в комнате: кому, сам файл, кнопка и список передач" },
+    { "p": "mini-apps/apps/p2p/app.js", "k": "edit", "n": "transfer rows: progress bar, speed, time left, accept, decline, cancel, send again, save link", "nRu": "строки передач: полоска, скорость, сколько осталось, принять, отклонить, отменить, отправить снова, ссылка на сохранение" },
+    { "p": "mini-apps/apps/p2p/app.css", "k": "edit", "n": "the progress bar and the file picker", "nRu": "полоска хода и выбор файла" },
+    { "p": "mini-apps/apps/p2p/strings.tsv", "k": "edit", "n": "captions for files and their failures", "nRu": "надписи файлов и их ошибок" },
+    { "p": "mini-apps/apps/p2p/app.json", "k": "edit", "n": "a new version and description", "nRu": "новая версия и описание" },
+    { "p": "mini-apps/apps.json", "k": "edit", "n": "the app description on the showcase", "nRu": "описание приложения на витрине" }
+   ]
   }
  ]
 }
