@@ -1357,7 +1357,7 @@
    "title": "Repository history · 23.11 (4 files)",
    "titleRu": "История репозитория · 23.11 (4 файлов)",
    "note": "Raw events taken from git history: 74 commits, 4 files. Where a commit carried no description, the file is marked «update (commit, date)».",
-   "noteRu": "Сырые события из истории git: 74 коммитов, 4 файлов. Где в коммите не было описания изменения, у файла стоит «обновление (коммит, дата)». Коммиты: door: README.md; door: 404.html; door: index.html; status.json ???????? ? ??????????? ???????? (dperegudov61.github.io); door: https://72ad5cdea9e1dd.app.lhr.life; door: https://4d33fc44249951.app.lhr.life ….",
+   "noteRu": "Сырые события из истории git: 74 коммитов, 4 файлов. Где в коммите не было описания изменения, у файла стоит «обновление (коммит, дата)». Коммиты: door: README.md; door: 404.html; door: index.html; status.json ???????? ? ??????????? ???????? (dmitryperegudovsprojects.github.io); door: https://72ad5cdea9e1dd.app.lhr.life; door: https://4d33fc44249951.app.lhr.life ….",
    "depends": [],
    "files": [
     {
@@ -1381,8 +1381,8 @@
     {
      "p": "AI-Human-Messenger/status.json",
      "k": "edit",
-     "n": "status.json ???????? ? ??????????? ???????? (dperegudov61.github.io)",
-     "nRu": "status.json ???????? ? ??????????? ???????? (dperegudov61.github.io)"
+     "n": "status.json ???????? ? ??????????? ???????? (dmitryperegudovsprojects.github.io)",
+     "nRu": "status.json ???????? ? ??????????? ???????? (dmitryperegudovsprojects.github.io)"
     }
    ]
   },
@@ -2773,7 +2773,7 @@
      "nRu": "модель не грузится при старте, флаг --warm"
     },
     {
-     "p": "dperegudov61.github.io/ui/ui.js",
+     "p": "dmitryperegudovsprojects.github.io/ui/ui.js",
      "k": "edit",
      "n": "UI.bridges — the single bridge picker",
      "nRu": "UI.bridges — единый выбор моста"
@@ -2791,19 +2791,19 @@
      "nRu": "админка берёт общий выбор моста"
     },
     {
-     "p": "dperegudov61.github.io/accounts/index.html",
+     "p": "dmitryperegudovsprojects.github.io/accounts/index.html",
      "k": "edit",
      "n": "the sign-in uses the shared picker",
      "nRu": "вход берёт общий выбор моста"
     },
     {
-     "p": "dperegudov61.github.io/account/index.html",
+     "p": "dmitryperegudovsprojects.github.io/account/index.html",
      "k": "edit",
      "n": "the account settings use the shared picker",
      "nRu": "настройки аккаунта берут общий выбор моста"
     },
     {
-     "p": "dperegudov61.github.io/index.html",
+     "p": "dmitryperegudovsprojects.github.io/index.html",
      "k": "edit",
      "n": "the home page uses the shared picker",
      "nRu": "главная берёт общий выбор моста"
@@ -2855,7 +2855,7 @@
      "nRu": "мост поднимается вместе с сервером"
     },
     {
-     "p": "dperegudov61.github.io/ui/ui.js",
+     "p": "dmitryperegudovsprojects.github.io/ui/ui.js",
      "k": "edit",
      "n": "UI.rtc — one direct channel for every page",
      "nRu": "UI.rtc — один прямой канал на все страницы"
@@ -3002,19 +3002,19 @@
    ],
    "files": [
     {
-     "p": "dperegudov61.github.io/ui/p2p.js",
+     "p": "dmitryperegudovsprojects.github.io/ui/p2p.js",
      "k": "add",
      "n": "a direct channel between browsers: host, guest, codes, diagnostics",
      "nRu": "прямой канал между браузерами: хозяин, гость, коды, диагностика"
     },
     {
-     "p": "dperegudov61.github.io/ui/README.md",
+     "p": "dmitryperegudovsprojects.github.io/ui/README.md",
      "k": "edit",
      "n": "how to use the module and what it cannot do",
      "nRu": "как пользоваться модулем и чего он не может"
     },
     {
-     "p": "dperegudov61.github.io/ui/ui.js",
+     "p": "dmitryperegudovsprojects.github.io/ui/ui.js",
      "k": "edit",
      "n": "the direct channel speaks English in its errors",
      "nRu": "прямой канал говорит об ошибках по-английски"
@@ -3364,13 +3364,13 @@
      "nRu": "маршруты /__telemetry и /telemetry, папка в баннере"
     },
     {
-     "p": "dperegudov61.github.io/ui/ui.js",
+     "p": "dmitryperegudovsprojects.github.io/ui/ui.js",
      "k": "edit",
      "n": "the collector itself: device, page, errors, sending through a bridge",
      "nRu": "сам сбор: устройство, страница, ошибки, отправка через мост"
     },
     {
-     "p": "dperegudov61.github.io/ui/README.md",
+     "p": "dmitryperegudovsprojects.github.io/ui/README.md",
      "k": "edit",
      "n": "how to use and switch off the records",
      "nRu": "как пользоваться и как выключить записи"
@@ -3398,13 +3398,13 @@
    ],
    "files": [
     {
-     "p": "dperegudov61.github.io/ui/p2p.js",
+     "p": "dmitryperegudovsprojects.github.io/ui/p2p.js",
      "k": "edit",
      "n": "a third channel, pieces with a header, disk writing, backpressure, progress and cancel — sendFile and the file-offer event",
      "nRu": "третий канал, куски с заголовком, запись на диск, сдержка потока, ход и отмена — sendFile и событие file-offer"
     },
     {
-     "p": "dperegudov61.github.io/ui/README.md",
+     "p": "dmitryperegudovsprojects.github.io/ui/README.md",
      "k": "edit",
      "n": "how to send and receive a file, what it cannot do",
      "nRu": "как отдать и принять файл и чего он не умеет"
@@ -3474,13 +3474,13 @@
      "nRu": "маршруты /__sig и честные коды ответа 409 и 413"
     },
     {
-     "p": "dperegudov61.github.io/ui/p2p.js",
+     "p": "dmitryperegudovsprojects.github.io/ui/p2p.js",
      "k": "edit",
      "n": "P2P.signal(url): a short-code transport next to the hand-made one, the host picks up the answer by itself",
      "nRu": "P2P.signal(url): путь короткого кода рядом с ручным, хозяин забирает ответ сам"
     },
     {
-     "p": "dperegudov61.github.io/ui/README.md",
+     "p": "dmitryperegudovsprojects.github.io/ui/README.md",
      "k": "edit",
      "n": "how the short code works and what still goes straight",
      "nRu": "как работает короткий код и что по-прежнему идёт напрямую"
