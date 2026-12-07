@@ -1,8 +1,141 @@
 {
  "version": 1,
- "updated": "2026-12-02",
+ "updated": "2026-12-07",
  "note": "События журнала: даты сайта — из истории git, даты серверной и модельной части — по файлам на диске (в git их нет). Смысл, файлы и зависимости — вручную. Новое событие = новый объект в events (id, date, area, w, title/titleRu, note/noteRu, depends, files[].p/.k/.n/.nRu). k: add | edit | del | move. w: core (очень важное — меняет сам подход к разработке) | big (важное) | small (мелкое). depends: id событий, на которые это опирается.",
  "events": [
+  {
+   "id": "new-account-name",
+   "date": "2026-12-07",
+   "area": "home",
+   "w": "big",
+   "title": "Account renamed — the site moved to DmitryPeregudovsProjects",
+   "titleRu": "Аккаунт переименован — сайт переехал на DmitryPeregudovsProjects",
+   "note": "The GitHub user name changed, so the user-site repository had to change name with it: GitHub Pages serves the root of the domain only from a repository named exactly <user>.github.io. The site now lives at https://dmitryperegudovsprojects.github.io/, the chat and the mini-apps keep their addresses under the same domain. Every absolute address inside the pages, the publishing scripts, the tunnel that writes status.json, the list of allowed door origins and the shell build were switched to the new name; old links to the repositories are redirected by GitHub. Both publishing tokens turned out to be valid and still belong to the renamed account.",
+   "noteRu": "Имя пользователя на GitHub изменилось, а вместе с ним пришлось переименовать и репозиторий личной страницы: GitHub Pages отдаёт корень домена только из репозитория с именем ровно <пользователь>.github.io. Сайт теперь на https://dmitryperegudovsprojects.github.io/, чат и мини-приложения сохранили свои адреса на том же домене. На новое имя переведены все абсолютные адреса внутри страниц, скрипты публикации, туннель (он пишет status.json), список разрешённых адресов двери и сборка оболочки; старые ссылки на репозитории GitHub перенаправляет сам. Оба токена публикации оказались живы и по-прежнему принадлежат переименованному аккаунту.",
+   "depends": [],
+   "files": [
+    {
+     "p": "dmitryperegudovsprojects.github.io/ui/ui.js",
+     "k": "edit",
+     "n": "home, GitHub and repository addresses of the template",
+     "nRu": "адреса главной, GitHub и репозитория в шаблоне"
+    },
+    {
+     "p": "dmitryperegudovsprojects.github.io/index.html",
+     "k": "edit",
+     "n": "repository for reading status.json",
+     "nRu": "репозиторий для чтения status.json"
+    },
+    {
+     "p": "dmitryperegudovsprojects.github.io/accounts/index.html",
+     "k": "edit",
+     "n": "login page: repository and door address",
+     "nRu": "страница входа: репозиторий и адрес двери"
+    },
+    {
+     "p": "dmitryperegudovsprojects.github.io/account/index.html",
+     "k": "edit",
+     "n": "account page: repository and site address",
+     "nRu": "страница аккаунта: репозиторий и адрес сайта"
+    },
+    {
+     "p": "AI-Human-Messenger/index.html",
+     "k": "edit",
+     "n": "chat: repository, local status.json and door address",
+     "nRu": "чат: репозиторий, местный status.json и адрес двери"
+    },
+    {
+     "p": "AI-Human-Messenger/admin.html",
+     "k": "edit",
+     "n": "admin page addresses",
+     "nRu": "адреса страницы «Система»"
+    },
+    {
+     "p": "mini-apps/apps/snake/app.js",
+     "k": "edit",
+     "n": "records in the repository",
+     "nRu": "рекорды в репозитории"
+    },
+    {
+     "p": "mini-apps/404.html",
+     "k": "edit",
+     "n": "links home and to the chat",
+     "nRu": "ссылки на главную и на чат"
+    },
+    {
+     "p": "publish_home.ps1",
+     "k": "edit",
+     "n": "default repository of the main page",
+     "nRu": "репозиторий главной по умолчанию"
+    },
+    {
+     "p": "publish_door.ps1",
+     "k": "edit",
+     "n": "repository of the chat",
+     "nRu": "репозиторий чата"
+    },
+    {
+     "p": "tools/theme_test.js",
+     "k": "edit",
+     "n": "checks read the renamed folder",
+     "nRu": "проверки читают переименованную папку"
+    },
+    {
+     "p": "tools/i18n_test.js",
+     "k": "edit",
+     "n": "checks read the renamed folder",
+     "nRu": "проверки читают переименованную папку"
+    },
+    {
+     "p": "tools/jscheck.js",
+     "k": "edit",
+     "n": "syntax checks read the renamed folder",
+     "nRu": "проверка синтаксиса читает переименованную папку"
+    },
+    {
+     "p": "tools/refresh_history.js",
+     "k": "edit",
+     "n": "raw history from the three repositories",
+     "nRu": "сырая история из трёх репозиториев"
+    },
+    {
+     "p": "webserver/settings.json",
+     "k": "edit",
+     "n": "allowed door origins",
+     "nRu": "разрешённые адреса двери"
+    },
+    {
+     "p": "webserver/tunnel.ps1",
+     "k": "edit",
+     "n": "repository and login page for the tunnel",
+     "nRu": "репозиторий и страница входа для туннеля"
+    },
+    {
+     "p": "webserver/src/AI.Host/auth.cs",
+     "k": "edit",
+     "n": "door origins by default",
+     "nRu": "адреса двери по умолчанию"
+    },
+    {
+     "p": "webserver/src/AI.Host/webui.cs",
+     "k": "edit",
+     "n": "public addresses of pages and door origins",
+     "nRu": "публичные адреса страниц и адреса двери"
+    },
+    {
+     "p": "webserver/ui.html",
+     "k": "edit",
+     "n": "door and repository in the shell",
+     "nRu": "дверь и репозиторий в оболочке"
+    },
+    {
+     "p": "webserver/sw.js",
+     "k": "edit",
+     "n": "login page of the door",
+     "nRu": "страница входа двери"
+    }
+   ]
+  },
   {
    "id": "agent-tools",
    "date": "2026-11-17",
