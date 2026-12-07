@@ -102,13 +102,13 @@ button:disabled{opacity:.55;cursor:default}
 // все сразу и берётся самый свежий: API GitHub отдаёт файл без задержки кэша,
 // Pages/raw — с задержкой в десятки секунд, память устройства — на случай, если
 // ничего не ответило.
-var REPO   = 'dperegudov61/dperegudov61.github.io';
+var REPO   = 'DmitryPeregudovsProjects/dmitryperegudovsprojects.github.io';
 var API    = 'https://api.github.com/repos/' + REPO + '/contents/status.json';
 var RAW    = 'https://raw.githubusercontent.com/' + REPO + '/main/status.json';
 var LOCAL  = '/status.json';
 var KEY    = 'door.key';     // быстрый ключ этого устройства (вход без пароля)
 var URLKEY = 'door.url';     // последний адрес сервера, который ответил
-var DOOR   = 'https://dperegudov61.github.io';
+var DOOR   = 'https://dmitryperegudovsprojects.github.io';
 var CHAT   = DOOR + '/AI-Human-Messenger/';   // постоянный адрес страницы чата
 
 var $ = function(id){ return document.getElementById(id); };
