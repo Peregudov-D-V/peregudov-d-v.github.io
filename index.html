@@ -135,7 +135,7 @@ a{color:var(--lnk)}
   'use strict';
 
   // ---------- что помним на этом устройстве ----------
-  // Всё лежит в localStorage одного и того же адреса (dperegudov61.github.io),
+  // Всё лежит в localStorage одного и того же адреса (dmitryperegudovsprojects.github.io),
   // поэтому главная, /accounts/ и страница чата видят одно и то же.
   var KEYKEY  = 'door.key';    // ключ устройства (вход без пароля)
   var USERKEY = 'door.user';   // имя вошедшего
@@ -150,7 +150,7 @@ a{color:var(--lnk)}
   var state = { url: '', online: false };
 
   // ---------- адрес сервера: status.json в этом же репозитории ----------
-  var REPO = 'dperegudov61/dperegudov61.github.io';
+  var REPO = 'DmitryPeregudovsProjects/dmitryperegudovsprojects.github.io';
   var API  = 'https://api.github.com/repos/' + REPO + '/contents/status.json';
   var RAW  = 'https://raw.githubusercontent.com/' + REPO + '/main/status.json';
 
