@@ -3,6 +3,91 @@
  "updated": "2026-12-07",
  "note": "События журнала: даты сайта — из истории git, даты серверной и модельной части — по файлам на диске (в git их нет). Смысл, файлы и зависимости — вручную. Новое событие = новый объект в events (id, date, area, w, title/titleRu, note/noteRu, depends, files[].p/.k/.n/.nRu). k: add | edit | del | move. w: core (очень важное — меняет сам подход к разработке) | big (важное) | small (мелкое). depends: id событий, на которые это опирается.",
  "events": [
+   {
+    "id": "login-peregudov-d-v",
+    "date": "2026-12-07",
+    "area": "home",
+    "w": "big",
+    "title": "The account was renamed again — the site now answers at peregudov-d-v.github.io",
+    "titleRu": "Аккаунт переименован ещё раз — сайт отвечает на peregudov-d-v.github.io",
+    "note": "The GitHub user name changed once more, and this time the whole chain followed: the user-site repository became peregudov-d-v.github.io (Pages serves the root of the domain only from a repository named exactly <user>.github.io), the local site folder took the same name, and every absolute address inside the pages, the publishing scripts, the checks and the shell build was rewritten. The rename tool failed on the first attempt for a reason worth remembering: the request went through the old owner name, GitHub redirected it, and the redirect dropped the token header — the repository had to be renamed by an explicit request at the new path. The repository fields «homepage» on GitHub and the git author of the mini-apps were switched to the new name by hand; commits already made keep their old identity. In the server, the tests pointed at a folder name from two renames ago, and they were fixed with the rest. The old domain stopped serving altogether, so the sign-in has to be made again on the new one — the session lives in localStorage and is tied to the address.",
+    "noteRu": "Имя пользователя на GitHub сменилось ещё раз, и на этот раз переехала вся цепочка: репозиторий личной страницы стал peregudov-d-v.github.io (Pages отдаёт корень домена только из репозитория с именем ровно <пользователь>.github.io), папка сайта получила то же имя, а все абсолютные адреса внутри страниц, скриптов публикации, проверок и сборки оболочки переписаны. Скрипт переименования с первого раза не сработал по причине, которую стоит помнить: запрос уходил по старому имени владельца, GitHub перенаправлял его, а перенаправление срезало заголовок с токеном — репозиторий пришлось переименовывать отдельным запросом по новому пути. Поля «homepage» у репозиториев на GitHub и автора git у мини-приложений переставили руками; сделанные раньше коммиты остались со старым именем. В сервере тесты ссылались на имя папки двух переименований давности — исправлены вместе с остальным. Старый домен перестал отвечать совсем, поэтому вход на сайте надо сделать заново на новом: сессия живёт в localStorage и привязана к адресу.",
+    "depends": ["new-account-name"],
+    "files": [
+     {
+      "p": "peregudov-d-v.github.io/",
+      "k": "move",
+      "n": "site folder renamed from dmitryperegudovsprojects.github.io",
+      "nRu": "папка сайта переименована из dmitryperegudovsprojects.github.io"
+     },
+     {
+      "p": "peregudov-d-v.github.io/ui/ui.js",
+      "k": "edit",
+      "n": "home, GitHub and repository addresses of the template",
+      "nRu": "адреса главной, GitHub и репозитория в шаблоне"
+     },
+     {
+      "p": "peregudov-d-v.github.io/index.html",
+      "k": "edit",
+      "n": "repository for reading status.json",
+      "nRu": "репозиторий для чтения status.json"
+     },
+     {
+      "p": "AI-Human-Messenger/index.html",
+      "k": "edit",
+      "n": "chat: repository, local status.json and door address",
+      "nRu": "чат: репозиторий, местный status.json и адрес двери"
+     },
+     {
+      "p": "AI-Human-Messenger/admin.html",
+      "k": "edit",
+      "n": "admin page addresses",
+      "nRu": "адреса страницы «Система»"
+     },
+     {
+      "p": "mini-apps/404.html",
+      "k": "edit",
+      "n": "links home and to the chat",
+      "nRu": "ссылки на главную и на чат"
+     },
+     {
+      "p": "mini-apps/apps/snake/app.js",
+      "k": "edit",
+      "n": "records in the repository",
+      "nRu": "рекорды в репозитории"
+     },
+     {
+      "p": "publish_home.ps1",
+      "k": "edit",
+      "n": "default repository of the main page",
+      "nRu": "репозиторий главной по умолчанию"
+     },
+     {
+      "p": "publish_door.ps1",
+      "k": "edit",
+      "n": "repository of the chat",
+      "nRu": "репозиторий чата"
+     },
+     {
+      "p": "tools/theme_test.js",
+      "k": "edit",
+      "n": "checks read the renamed folder",
+      "nRu": "проверки читают переименованную папку"
+     },
+     {
+      "p": "tools/refresh_history.js",
+      "k": "edit",
+      "n": "raw history from the three repositories",
+      "nRu": "сырая история из трёх репозиториев"
+     },
+     {
+      "p": "AGENTS.md",
+      "k": "edit",
+      "n": "project map: addresses, folders and the external folder name",
+      "nRu": "карта проекта: адреса, папки и имя внешней папки"
+     }
+    ]
+   },
   {
    "id": "new-account-name",
    "date": "2026-12-07",
@@ -10,8 +95,8 @@
    "w": "big",
    "title": "Account renamed — the site moved to DmitryPeregudovsProjects",
    "titleRu": "Аккаунт переименован — сайт переехал на DmitryPeregudovsProjects",
-   "note": "The GitHub user name changed, so the user-site repository had to change name with it: GitHub Pages serves the root of the domain only from a repository named exactly <user>.github.io. The site now lives at https://peregudov-d-v.github.io/, the chat and the mini-apps keep their addresses under the same domain. Every absolute address inside the pages, the publishing scripts, the tunnel that writes status.json, the list of allowed door origins and the shell build were switched to the new name; old links to the repositories are redirected by GitHub. Both publishing tokens turned out to be valid and still belong to the renamed account.",
-   "noteRu": "Имя пользователя на GitHub изменилось, а вместе с ним пришлось переименовать и репозиторий личной страницы: GitHub Pages отдаёт корень домена только из репозитория с именем ровно <пользователь>.github.io. Сайт теперь на https://peregudov-d-v.github.io/, чат и мини-приложения сохранили свои адреса на том же домене. На новое имя переведены все абсолютные адреса внутри страниц, скрипты публикации, туннель (он пишет status.json), список разрешённых адресов двери и сборка оболочки; старые ссылки на репозитории GitHub перенаправляет сам. Оба токена публикации оказались живы и по-прежнему принадлежат переименованному аккаунту.",
+   "note": "The GitHub user name changed, so the user-site repository had to change name with it: GitHub Pages serves the root of the domain only from a repository named exactly <user>.github.io. The site now lives at https://dmitryperegudovsprojects.github.io/, the chat and the mini-apps keep their addresses under the same domain. Every absolute address inside the pages, the publishing scripts, the tunnel that writes status.json, the list of allowed door origins and the shell build were switched to the new name; old links to the repositories are redirected by GitHub. Both publishing tokens turned out to be valid and still belong to the renamed account.",
+   "noteRu": "Имя пользователя на GitHub изменилось, а вместе с ним пришлось переименовать и репозиторий личной страницы: GitHub Pages отдаёт корень домена только из репозитория с именем ровно <пользователь>.github.io. Сайт теперь на https://dmitryperegudovsprojects.github.io/, чат и мини-приложения сохранили свои адреса на том же домене. На новое имя переведены все абсолютные адреса внутри страниц, скрипты публикации, туннель (он пишет status.json), список разрешённых адресов двери и сборка оболочки; старые ссылки на репозитории GitHub перенаправляет сам. Оба токена публикации оказались живы и по-прежнему принадлежат переименованному аккаунту.",
    "depends": [],
    "files": [
     {
