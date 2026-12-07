@@ -2,7 +2,7 @@
  * тема (тёмная/светлая/системная), язык и таблица надписей.
  *
  * ЛЕЖИТ ОДИН РАЗ — в репозитории главной страницы:
- *     site\ui\ui.js  →  https://dperegudov61.github.io/ui/ui.js
+ *     site\ui\ui.js  →  https://dmitryperegudovsprojects.github.io/ui/ui.js
  * Его подключают ВСЕ страницы: главная (/), вход (/accounts/), аккаунт (/account/),
  * чат (/AI-Human-Messenger/), админка, мини-приложения и страница ошибки (/mini-apps/404.html).
  * Поэтому правка этого файла меняет вид всех страниц сразу. Второго экземпляра быть не должно —
@@ -71,7 +71,7 @@ var CS = document.currentScript;
 function cfg(n) { return (CS && CS.getAttribute && CS.getAttribute(n)) || ''; }
 var SELF = (CS && CS.src) || '';
 var BASE = SELF ? SELF.replace(/[?#].*$/, '').replace(/[^\/]*$/, '') : '/ui/';
-var HOME = cfg('data-home-href') || 'https://dperegudov61.github.io/';
+var HOME = cfg('data-home-href') || 'https://dmitryperegudovsprojects.github.io/';
 var LOGO = cfg('data-logo') || (BASE + 'logo.png');
 var ACCP = cfg('data-account-href') || '/account/';
 var SIGNP = cfg('data-signin-href') || '/accounts/';
@@ -80,7 +80,7 @@ var SHARED_TSV = BASE + 'strings.tsv';
 var NO_LOGO = cfg('data-home') === '0';
 var NO_ACC = cfg('data-account') === '0';
 var NO_FOOT = cfg('data-foot') === '0';
-var GITHUB = cfg('data-github') || 'https://github.com/dperegudov61';
+var GITHUB = cfg('data-github') || 'https://github.com/DmitryPeregudovsProjects';
 var CHANGES = cfg('data-changes-href') || '/changes/';
 
 var THEMES = ['dark', 'light', 'auto'];
@@ -445,7 +445,7 @@ function homeName() {
   return String(HOME || '').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
 }
 
-/* адрес для подписи ссылки: «dperegudov61.github.io/accounts» */
+/* адрес для подписи ссылки: «dmitryperegudovsprojects.github.io/accounts» */
 function shortAddr(href) {
   var s = String(href || '');
   if (/^https?:/i.test(s)) return s.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
@@ -454,7 +454,7 @@ function shortAddr(href) {
 }
 
 function footGh() {
-  var a = el('a', 'uf-a', 'GitHub: @dperegudov61');
+  var a = el('a', 'uf-a', 'GitHub: @DmitryPeregudovsProjects');
   a.href = GITHUB;
   a.target = '_blank';
   a.rel = 'noopener';
@@ -674,7 +674,7 @@ function brConns(j) {
 
 function mkBridges(o) {
   o = o || {};
-  var repo = o.repo || 'dperegudov61/dperegudov61.github.io';
+  var repo = o.repo || 'DmitryPeregudovsProjects/dmitryperegudovsprojects.github.io';
   var memKey = o.memKey || 'door.url';
   var staleMin = (o.staleMin === undefined) ? BR_STALE : o.staleMin;
   var localUrl = (o.local === undefined) ? '/status.json' : o.local;   // '' — не спрашивать
