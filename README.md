@@ -1,7 +1,7 @@
-# dperegudov61.github.io — общие страницы
+# dmitryperegudovsprojects.github.io — общие страницы
 
-Репозиторий: `dperegudov61/dperegudov61.github.io`
-Адрес: **https://dperegudov61.github.io/**
+Репозиторий: `DmitryPeregudovsProjects/dmitryperegudovsprojects.github.io`
+Адрес: **https://dmitryperegudovsprojects.github.io/**
 
 Здесь лежит всё «общее» — то, что не зависит от того, включён ли домашний ПК:
 
@@ -15,26 +15,26 @@
 
 Плюс иконки и `manifest.json`: страница ставится на Android как приложение (PWA).
 
-Тема, язык и шапка у всех страниц — общий шаблон `dperegudov61.github.io\ui\` (`ui.js`, `ui.css`, `strings.tsv`,
-`logo.png`; адрес `https://dperegudov61.github.io/ui/`) и таблица `strings.tsv` в каждой папке:
+Тема, язык и шапка у всех страниц — общий шаблон `dmitryperegudovsprojects.github.io\ui\` (`ui.js`, `ui.css`, `strings.tsv`,
+`logo.png`; адрес `https://dmitryperegudovsprojects.github.io/ui/`) и таблица `strings.tsv` в каждой папке:
 надписи лежат по-английски и помечены индексами, переводы — в таблице
 (столбцы: индекс, en, ru — новый язык = новый столбец). В шапке — знак сайта (ссылка на
 главную), значок темы, список языка (две буквы) и кнопка аккаунта. Выбор хранится
 в `localStorage` и на сервере в `data\users\<id>\prefs.json`. Шаблон один на весь сайт:
 копий в других репозиториях нет, `theme.js` там — пустая обёртка под старые страницы
-(`docs\THEME.md`, `dperegudov61.github.io\ui\README.md`).
+(`docs\THEME.md`, `dmitryperegudovsprojects.github.io\ui\README.md`).
 
 `404.html` этого репозитория — копия страницы входа (так работают личные ссылки).
 Своя страница ошибки (шапка шаблона, тема, язык) есть в репозитории `mini-apps`.
 
 ## Публикация
 
-Правим `dperegudov61.github.io\` в проекте → `.\publish_home.ps1` → через полминуты страница обновится.
+Правим `dmitryperegudovsprojects.github.io\` в проекте → `.\publish_home.ps1` → через полминуты страница обновится.
 Скрипт выкладывает всё содержимое папки рекурсивно, сам делает `404.html` из
 `accounts/index.html` и **не трогает** `status.json`, если тот уже есть в репозитории
 (его содержимое обновляет окно «2. Сервер»).
 
-Репозиторий обязан называться ровно `dperegudov61.github.io` — только тогда Pages
+Репозиторий обязан называться ровно `dmitryperegudovsprojects.github.io` — только тогда Pages
 отдаёт его с корня домена.
 
 Раньше репозиторий звался `main-page`, поэтому страница жила по адресу `/main-page/`;
