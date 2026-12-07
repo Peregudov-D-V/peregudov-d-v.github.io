@@ -10,30 +10,30 @@
    "w": "big",
    "title": "Account renamed — the site moved to DmitryPeregudovsProjects",
    "titleRu": "Аккаунт переименован — сайт переехал на DmitryPeregudovsProjects",
-   "note": "The GitHub user name changed, so the user-site repository had to change name with it: GitHub Pages serves the root of the domain only from a repository named exactly <user>.github.io. The site now lives at https://dmitryperegudovsprojects.github.io/, the chat and the mini-apps keep their addresses under the same domain. Every absolute address inside the pages, the publishing scripts, the tunnel that writes status.json, the list of allowed door origins and the shell build were switched to the new name; old links to the repositories are redirected by GitHub. Both publishing tokens turned out to be valid and still belong to the renamed account.",
-   "noteRu": "Имя пользователя на GitHub изменилось, а вместе с ним пришлось переименовать и репозиторий личной страницы: GitHub Pages отдаёт корень домена только из репозитория с именем ровно <пользователь>.github.io. Сайт теперь на https://dmitryperegudovsprojects.github.io/, чат и мини-приложения сохранили свои адреса на том же домене. На новое имя переведены все абсолютные адреса внутри страниц, скрипты публикации, туннель (он пишет status.json), список разрешённых адресов двери и сборка оболочки; старые ссылки на репозитории GitHub перенаправляет сам. Оба токена публикации оказались живы и по-прежнему принадлежат переименованному аккаунту.",
+   "note": "The GitHub user name changed, so the user-site repository had to change name with it: GitHub Pages serves the root of the domain only from a repository named exactly <user>.github.io. The site now lives at https://peregudov-d-v.github.io/, the chat and the mini-apps keep their addresses under the same domain. Every absolute address inside the pages, the publishing scripts, the tunnel that writes status.json, the list of allowed door origins and the shell build were switched to the new name; old links to the repositories are redirected by GitHub. Both publishing tokens turned out to be valid and still belong to the renamed account.",
+   "noteRu": "Имя пользователя на GitHub изменилось, а вместе с ним пришлось переименовать и репозиторий личной страницы: GitHub Pages отдаёт корень домена только из репозитория с именем ровно <пользователь>.github.io. Сайт теперь на https://peregudov-d-v.github.io/, чат и мини-приложения сохранили свои адреса на том же домене. На новое имя переведены все абсолютные адреса внутри страниц, скрипты публикации, туннель (он пишет status.json), список разрешённых адресов двери и сборка оболочки; старые ссылки на репозитории GitHub перенаправляет сам. Оба токена публикации оказались живы и по-прежнему принадлежат переименованному аккаунту.",
    "depends": [],
    "files": [
     {
-     "p": "dmitryperegudovsprojects.github.io/ui/ui.js",
+     "p": "peregudov-d-v.github.io/ui/ui.js",
      "k": "edit",
      "n": "home, GitHub and repository addresses of the template",
      "nRu": "адреса главной, GitHub и репозитория в шаблоне"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/index.html",
+     "p": "peregudov-d-v.github.io/index.html",
      "k": "edit",
      "n": "repository for reading status.json",
      "nRu": "репозиторий для чтения status.json"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/accounts/index.html",
+     "p": "peregudov-d-v.github.io/accounts/index.html",
      "k": "edit",
      "n": "login page: repository and door address",
      "nRu": "страница входа: репозиторий и адрес двери"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/account/index.html",
+     "p": "peregudov-d-v.github.io/account/index.html",
      "k": "edit",
      "n": "account page: repository and site address",
      "nRu": "страница аккаунта: репозиторий и адрес сайта"
@@ -1490,7 +1490,7 @@
    "title": "Repository history · 23.11 (4 files)",
    "titleRu": "История репозитория · 23.11 (4 файлов)",
    "note": "Raw events taken from git history: 74 commits, 4 files. Where a commit carried no description, the file is marked «update (commit, date)».",
-   "noteRu": "Сырые события из истории git: 74 коммитов, 4 файлов. Где в коммите не было описания изменения, у файла стоит «обновление (коммит, дата)». Коммиты: door: README.md; door: 404.html; door: index.html; status.json ???????? ? ??????????? ???????? (dmitryperegudovsprojects.github.io); door: https://72ad5cdea9e1dd.app.lhr.life; door: https://4d33fc44249951.app.lhr.life ….",
+   "noteRu": "Сырые события из истории git: 74 коммитов, 4 файлов. Где в коммите не было описания изменения, у файла стоит «обновление (коммит, дата)». Коммиты: door: README.md; door: 404.html; door: index.html; status.json ???????? ? ??????????? ???????? (peregudov-d-v.github.io); door: https://72ad5cdea9e1dd.app.lhr.life; door: https://4d33fc44249951.app.lhr.life ….",
    "depends": [],
    "files": [
     {
@@ -1514,8 +1514,8 @@
     {
      "p": "AI-Human-Messenger/status.json",
      "k": "edit",
-     "n": "status.json ???????? ? ??????????? ???????? (dmitryperegudovsprojects.github.io)",
-     "nRu": "status.json ???????? ? ??????????? ???????? (dmitryperegudovsprojects.github.io)"
+     "n": "status.json ???????? ? ??????????? ???????? (peregudov-d-v.github.io)",
+     "nRu": "status.json ???????? ? ??????????? ???????? (peregudov-d-v.github.io)"
     }
    ]
   },
@@ -2906,7 +2906,7 @@
      "nRu": "модель не грузится при старте, флаг --warm"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/ui/ui.js",
+     "p": "peregudov-d-v.github.io/ui/ui.js",
      "k": "edit",
      "n": "UI.bridges — the single bridge picker",
      "nRu": "UI.bridges — единый выбор моста"
@@ -2924,19 +2924,19 @@
      "nRu": "админка берёт общий выбор моста"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/accounts/index.html",
+     "p": "peregudov-d-v.github.io/accounts/index.html",
      "k": "edit",
      "n": "the sign-in uses the shared picker",
      "nRu": "вход берёт общий выбор моста"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/account/index.html",
+     "p": "peregudov-d-v.github.io/account/index.html",
      "k": "edit",
      "n": "the account settings use the shared picker",
      "nRu": "настройки аккаунта берут общий выбор моста"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/index.html",
+     "p": "peregudov-d-v.github.io/index.html",
      "k": "edit",
      "n": "the home page uses the shared picker",
      "nRu": "главная берёт общий выбор моста"
@@ -2988,7 +2988,7 @@
      "nRu": "мост поднимается вместе с сервером"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/ui/ui.js",
+     "p": "peregudov-d-v.github.io/ui/ui.js",
      "k": "edit",
      "n": "UI.rtc — one direct channel for every page",
      "nRu": "UI.rtc — один прямой канал на все страницы"
@@ -3135,19 +3135,19 @@
    ],
    "files": [
     {
-     "p": "dmitryperegudovsprojects.github.io/ui/p2p.js",
+     "p": "peregudov-d-v.github.io/ui/p2p.js",
      "k": "add",
      "n": "a direct channel between browsers: host, guest, codes, diagnostics",
      "nRu": "прямой канал между браузерами: хозяин, гость, коды, диагностика"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/ui/README.md",
+     "p": "peregudov-d-v.github.io/ui/README.md",
      "k": "edit",
      "n": "how to use the module and what it cannot do",
      "nRu": "как пользоваться модулем и чего он не может"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/ui/ui.js",
+     "p": "peregudov-d-v.github.io/ui/ui.js",
      "k": "edit",
      "n": "the direct channel speaks English in its errors",
      "nRu": "прямой канал говорит об ошибках по-английски"
@@ -3497,13 +3497,13 @@
      "nRu": "маршруты /__telemetry и /telemetry, папка в баннере"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/ui/ui.js",
+     "p": "peregudov-d-v.github.io/ui/ui.js",
      "k": "edit",
      "n": "the collector itself: device, page, errors, sending through a bridge",
      "nRu": "сам сбор: устройство, страница, ошибки, отправка через мост"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/ui/README.md",
+     "p": "peregudov-d-v.github.io/ui/README.md",
      "k": "edit",
      "n": "how to use and switch off the records",
      "nRu": "как пользоваться и как выключить записи"
@@ -3531,13 +3531,13 @@
    ],
    "files": [
     {
-     "p": "dmitryperegudovsprojects.github.io/ui/p2p.js",
+     "p": "peregudov-d-v.github.io/ui/p2p.js",
      "k": "edit",
      "n": "a third channel, pieces with a header, disk writing, backpressure, progress and cancel — sendFile and the file-offer event",
      "nRu": "третий канал, куски с заголовком, запись на диск, сдержка потока, ход и отмена — sendFile и событие file-offer"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/ui/README.md",
+     "p": "peregudov-d-v.github.io/ui/README.md",
      "k": "edit",
      "n": "how to send and receive a file, what it cannot do",
      "nRu": "как отдать и принять файл и чего он не умеет"
@@ -3607,13 +3607,13 @@
      "nRu": "маршруты /__sig и честные коды ответа 409 и 413"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/ui/p2p.js",
+     "p": "peregudov-d-v.github.io/ui/p2p.js",
      "k": "edit",
      "n": "P2P.signal(url): a short-code transport next to the hand-made one, the host picks up the answer by itself",
      "nRu": "P2P.signal(url): путь короткого кода рядом с ручным, хозяин забирает ответ сам"
     },
     {
-     "p": "dmitryperegudovsprojects.github.io/ui/README.md",
+     "p": "peregudov-d-v.github.io/ui/README.md",
      "k": "edit",
      "n": "how the short code works and what still goes straight",
      "nRu": "как работает короткий код и что по-прежнему идёт напрямую"
