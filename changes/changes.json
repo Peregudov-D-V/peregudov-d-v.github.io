@@ -4,6 +4,63 @@
  "note": "События журнала: даты сайта — из истории git, даты серверной и модельной части — по файлам на диске (в git их нет). Смысл, файлы и зависимости — вручную. Новое событие = новый объект в events (id, date, area, w, title/titleRu, note/noteRu, depends, files[].p/.k/.n/.nRu). k: add | edit | del | move. w: core (очень важное — меняет сам подход к разработке) | big (важное) | small (мелкое). depends: id событий, на которые это опирается.",
  "events": [
    {
+    "id": "game-engine-browser-hints",
+    "date": "2026-12-15",
+    "area": "apps",
+    "w": "small",
+    "title": "Game engine: WebGPU help is now chosen for the user's browser and OS",
+    "titleRu": "Игровой движок: подсказка про WebGPU теперь выбирается под браузер и ОС пользователя",
+    "note": "The 'no adapter' hint used to send everyone to chrome://flags, which does not exist in Firefox or Safari. hud.js and diagnose.js now pick the text by browser family and OS: Chromium -> chrome://flags/#enable-unsafe-webgpu (Edge: edge://flags); Firefox -> about:config dom.webgpu.enabled, with the note that Firefox has WebGPU by default on Windows and recent macOS Apple Silicon, and only in Nightly on Linux and Intel Macs; Safari -> Safari 26+ on macOS/iOS 26, older Safari Develop > Feature Flags > WebGPU, otherwise Chrome/Edge on macOS 13+. Linux gets a Vulkan note (Mesa ANV/RADV or NVIDIA, chrome://flags/#enable-vulkan); iOS gets a WebKit-only note. The error message is generic again with all three browser paths.",
+    "noteRu": "Подсказка «нет адаптера» раньше всем предлагала chrome://flags, которого нет в Firefox и Safari. hud.js и diagnose.js теперь выбирают текст по браузеру и ОС: Chromium → chrome://flags/#enable-unsafe-webgpu (Edge: edge://flags); Firefox → about:config dom.webgpu.enabled, с оговоркой что по умолчанию WebGPU есть на Windows и свежих macOS Apple Silicon, а на Linux и Intel Mac — только в Nightly; Safari → Safari 26+ на macOS/iOS 26, в старом Safari Develop → Feature Flags → WebGPU, иначе Chrome/Edge на macOS 13+. Для Linux добавляется примечание про Vulkan (Mesa ANV/RADV или NVIDIA, chrome://flags/#enable-vulkan), для iOS — что все браузеры на WebKit. Текст ошибки снова общий, со всеми тремя путями.",
+    "depends": [
+     "game-engine-diagnose-report"
+    ],
+    "files": [
+     {
+      "p": "mini-apps/apps/game-engine/js/ui/hud.js",
+      "k": "edit",
+      "n": "browser-dependent WebGPU hint (Chromium/Firefox/Safari, Linux note)",
+      "nRu": "подсказка про WebGPU по браузеру (Chromium/Firefox/Safari, примечание для Linux)"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/js/gfx/diagnose.js",
+      "k": "edit",
+      "n": "browser/OS-aware fix hints in the report",
+      "nRu": "подсказки по исправлению с учётом браузера и ОС в отчёте"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/js/gfx/gpu.js",
+      "k": "edit",
+      "n": "generic no-adapter message listing Chrome/Edge, Firefox and Safari paths",
+      "nRu": "общее сообщение об отсутствии адаптера с путями для Chrome/Edge, Firefox и Safari"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/strings.tsv",
+      "k": "edit",
+      "n": "texts for Firefox/Safari/Linux hints, updated no-adapter text",
+      "nRu": "тексты подсказок для Firefox/Safari/Linux, обновлённый текст об отсутствии адаптера"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/app.js",
+      "k": "edit",
+      "n": "version 1.34.4",
+      "nRu": "версия 1.34.4"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/app.json",
+      "k": "edit",
+      "n": "version 1.34.4",
+      "nRu": "версия 1.34.4"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/README.md",
+      "k": "edit",
+      "n": "section on other OSes and browsers (Apple, Linux, Firefox)",
+      "nRu": "раздел про другие ОС и браузеры (Apple, Linux, Firefox)"
+     }
+    ]
+   },
+   {
     "id": "game-engine-diagnose-report",
     "date": "2026-12-15",
     "area": "apps",
