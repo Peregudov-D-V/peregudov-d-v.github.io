@@ -4,6 +4,57 @@
  "note": "События журнала: даты сайта — из истории git, даты серверной и модельной части — по файлам на диске (в git их нет). Смысл, файлы и зависимости — вручную. Новое событие = новый объект в events (id, date, area, w, title/titleRu, note/noteRu, depends, files[].p/.k/.n/.nRu). k: add | edit | del | move. w: core (очень важное — меняет сам подход к разработке) | big (важное) | small (мелкое). depends: id событий, на которые это опирается.",
  "events": [
    {
+    "id": "game-engine-unsafe-webgpu-hint",
+    "date": "2026-12-15",
+    "area": "apps",
+    "w": "small",
+    "title": "Game engine: the error itself now tells how to enable WebGPU on an old or weak GPU",
+    "titleRu": "Игровой движок: текст ошибки сам подсказывает, как включить WebGPU на старой или слабой видеокарте",
+    "note": "On an old Intel laptop Chrome returned no WebGPU adapter at all. With chrome://flags/#enable-unsafe-webgpu enabled the engine starts, so the no-adapter error and its hints now name that flag and ask for a browser restart. The same text goes to telemetry.",
+    "noteRu": "На старом ноутбуке с Intel Chrome вообще не отдавал WebGPU-адаптер. С включённым chrome://flags/#enable-unsafe-webgpu движок стартует, поэтому текст ошибки об отсутствии адаптера и подсказки теперь называют этот флаг и просят перезапустить браузер. Тот же текст уходит в телеметрию.",
+    "depends": [
+     "game-engine-adapter-fallback"
+    ],
+    "files": [
+     {
+      "p": "mini-apps/apps/game-engine/js/gfx/gpu.js",
+      "k": "edit",
+      "n": "no-adapter message names chrome://flags/#enable-unsafe-webgpu",
+      "nRu": "сообщение об отсутствии адаптера называет chrome://flags/#enable-unsafe-webgpu"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/js/ui/hud.js",
+      "k": "edit",
+      "n": "a hint about the unsafe WebGPU flag under start errors",
+      "nRu": "подсказка про флаг unsafe WebGPU под ошибками запуска"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/strings.tsv",
+      "k": "edit",
+      "n": "en/ru texts for the flag hint",
+      "nRu": "тексты en/ru для подсказки о флаге"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/app.js",
+      "k": "edit",
+      "n": "version 1.34.2",
+      "nRu": "версия 1.34.2"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/app.json",
+      "k": "edit",
+      "n": "version 1.34.2",
+      "nRu": "версия 1.34.2"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/README.md",
+      "k": "edit",
+      "n": "the no-adapter note mentions the flag",
+      "nRu": "примечание об отсутствии адаптера упоминает флаг"
+     }
+    ]
+   },
+   {
     "id": "game-engine-adapter-fallback",
     "date": "2026-12-15",
     "area": "apps",
