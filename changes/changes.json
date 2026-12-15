@@ -1,8 +1,59 @@
 {
  "version": 1,
- "updated": "2026-12-07",
+ "updated": "2026-12-15",
  "note": "События журнала: даты сайта — из истории git, даты серверной и модельной части — по файлам на диске (в git их нет). Смысл, файлы и зависимости — вручную. Новое событие = новый объект в events (id, date, area, w, title/titleRu, note/noteRu, depends, files[].p/.k/.n/.nRu). k: add | edit | del | move. w: core (очень важное — меняет сам подход к разработке) | big (важное) | small (мелкое). depends: id событий, на которые это опирается.",
  "events": [
+   {
+    "id": "game-engine-adapter-fallback",
+    "date": "2026-12-15",
+    "area": "apps",
+    "w": "small",
+    "title": "Game engine: the adapter is requested with fallbacks — integrated graphics no longer stops at null",
+    "titleRu": "Игровой движок: адаптер запрашивается с запасными вариантами — встройка больше не упирается в null",
+    "note": "Telemetry from an integrated-graphics laptop showed the engine never reached the shader: navigator.gpu existed, but requestAdapter({powerPreference:'high-performance'}) returned null on a machine with no discrete GPU. The engine now tries high-performance, default, low-power, a retry with a short pause and finally the browser's software fallback adapter; a software adapter starts at 0.25x with auto-scale off. The no-adapter hint now points to chrome://gpu and hardware acceleration. Two old check failures in the same app were fixed on the way: the bake tick/cross colours use palette variables, and the debug 'out of boxes' caption goes through strings.tsv.",
+    "noteRu": "Телеметрия с ноутбука со встроенной графикой показала, что движок не доходил даже до шейдера: navigator.gpu есть, но requestAdapter({powerPreference:'high-performance'}) вернул null на машине без дискретного ядра. Теперь движок перебирает high-performance, без предпочтения, low-power, повтор без предпочтения с короткой паузой и в конце программный fallback-адаптер; программный стартует с 0.25× и без авто-масштаба. Подсказка при отсутствии адаптера теперь указывает на chrome://gpu и аппаратное ускорение. Заодно исправлены две старые ошибки проверок в том же приложении: цвета галочки и крестика запекания взяты из палитры, а отладочная надпись «вне коробок» переведена через strings.tsv.",
+    "depends": [
+     "engine-scenes"
+    ],
+    "files": [
+     {
+      "p": "mini-apps/apps/game-engine/js/gfx/gpu.js",
+      "k": "edit",
+      "n": "adapter request fallback chain and software-adapter flag",
+      "nRu": "перебор вариантов запроса адаптера и признак программного адаптера"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/app.js",
+      "k": "edit",
+      "n": "software adapter starts with a small frame; out-of-boxes caption from strings.tsv; version 1.34.1",
+      "nRu": "программный адаптер стартует с мелким кадром; надпись «вне коробок» из strings.tsv; версия 1.34.1"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/app.json",
+      "k": "edit",
+      "n": "version 1.34.1",
+      "nRu": "версия 1.34.1"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/app.css",
+      "k": "edit",
+      "n": "bake tick/cross colours from palette variables",
+      "nRu": "цвета галочки и крестика запекания из переменных палитры"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/strings.tsv",
+      "k": "edit",
+      "n": "out-of-boxes caption and a clearer no-adapter hint",
+      "nRu": "надпись «вне коробок» и более понятная подсказка при отсутствии адаптера"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/README.md",
+      "k": "edit",
+      "n": "how the adapter is requested on integrated graphics",
+      "nRu": "как запрашивается адаптер на встроенной графике"
+     }
+    ]
+   },
    {
     "id": "login-peregudov-d-v",
     "date": "2026-12-07",
