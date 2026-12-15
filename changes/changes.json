@@ -4,6 +4,51 @@
  "note": "События журнала: даты сайта — из истории git, даты серверной и модельной части — по файлам на диске (в git их нет). Смысл, файлы и зависимости — вручную. Новое событие = новый объект в events (id, date, area, w, title/titleRu, note/noteRu, depends, files[].p/.k/.n/.nRu). k: add | edit | del | move. w: core (очень важное — меняет сам подход к разработке) | big (важное) | small (мелкое). depends: id событий, на которые это опирается.",
  "events": [
    {
+    "id": "game-engine-diagnose-report",
+    "date": "2026-12-15",
+    "area": "apps",
+    "w": "small",
+    "title": "Game engine: a lazy device/browser report on GPU failure, with fix hints",
+    "titleRu": "Игровой движок: ленивый отчёт об устройстве и браузере при сбое GPU, с подсказками по исправлению",
+    "note": "On a GPU failure (including a quiet background shader failure) gpu.js now loads js/gfx/diagnose.js on demand. The report collects what a page can actually read: UA Client Hints, cores, memory, screen, WebGPU adapter info/features/limits, the real GPU name via WebGL debug renderer info, and the state at the failure (scene, scale, bake states, gfx settings). It derives fix hints (unsafe WebGPU flag, driver, hardware acceleration, software adapter, shadows/edges off) and sends them through UI.track as gpu-diag records chunked to fit the server's 300-character data field. Chrome settings, flags and chrome://gpu cannot be read from a page and are not collected.",
+    "noteRu": "При сбое GPU (включая тихий отказ фонового шейдера) gpu.js теперь подгружает js/gfx/diagnose.js по требованию. Отчёт собирает то, что страница реально может прочитать: User-Agent Client Hints, ядра, память, экран, сведения/возможности/пределы WebGPU-адаптера, настоящее имя видеокарты через WebGL debug renderer info и состояние в момент сбоя (сцена, масштаб, запекание, настройки gfx). Он сам выводит подсказки по исправлению (флаг unsafe WebGPU, драйвер, аппаратное ускорение, программный адаптер, выключить тени/рёбра) и отправляет их через UI.track записями gpu-diag, порезанными под 300-символьное поле data сервера. Настройки Chrome, флаги и chrome://gpu странице недоступны и не собираются.",
+    "depends": [
+     "game-engine-unsafe-webgpu-hint"
+    ],
+    "files": [
+     {
+      "p": "mini-apps/apps/game-engine/js/gfx/diagnose.js",
+      "k": "add",
+      "n": "lazy report collector, chunked sender, fix hints",
+      "nRu": "ленивый сборщик отчёта, отправка кусками, подсказки по исправлению"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/js/gfx/gpu.js",
+      "k": "edit",
+      "n": "load diagnose.js on any GPU failure",
+      "nRu": "загрузка diagnose.js при любом сбое GPU"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/app.js",
+      "k": "edit",
+      "n": "version 1.34.3",
+      "nRu": "версия 1.34.3"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/app.json",
+      "k": "edit",
+      "n": "version 1.34.3",
+      "nRu": "версия 1.34.3"
+     },
+     {
+      "p": "mini-apps/apps/game-engine/README.md",
+      "k": "edit",
+      "n": "what the report collects and what a page cannot read",
+      "nRu": "что собирает отчёт и чего страница прочитать не может"
+     }
+    ]
+   },
+   {
     "id": "game-engine-unsafe-webgpu-hint",
     "date": "2026-12-15",
     "area": "apps",
