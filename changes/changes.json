@@ -3933,15 +3933,15 @@
     }
    ]
   },
-    {
+      {
    "id": "game-engine-textures",
    "date": "2026-12-16",
    "area": "apps",
    "w": "big",
-   "title": "Render layers split: separate frames and z-buffers for faces and edges, controls and texture viewing on the diagram",
-   "titleRu": "Слои рендера разделены: у граней и рёбер свои кадры и z-буферы, управление и просмотр текстур на схеме",
-   "note": "Faces and edges are now two independent passes with their own textures and z-buffers. scene.wgsl writes the faces colour with the sky mask and the face distance buffer (r32float); wire.wgsl reads that buffer to hide edges behind bodies (the \"edges through bodies\" flag ignores it, and with faces off there is nothing to cut by), computes sphere rings in its own pass, and writes its own colour premultiplied by coverage, its own sky mask (1 - coverage) and its own z-buffer of line distances. blit.wgsl assembles the frame from the two colours, the two z-buffers and the two sky masks plus the sky itself: an edge is visible when its z is not behind the face z, and the soft edge of a line is blended onto faces and sky by the line mask. The pause is no longer a grid-fill kludge: the full frame is drawn directly at full resolution in tiles, one tile per frame with a scissor rect, accumulating in the same full textures across frames, after an upscale of the moving frame as a backdrop; the small fill textures and the A/B ping-pong are gone. The sky is marked as updating on demand, the full textures as tiles between frames. Controls moved from the settings panel onto the diagram nodes in a Blender-like style: the sky node turns the sky pass on and off, the scene node the face pass, the wire node has four rows (shader off, primitive wireframe, mesh edges, tree boxes); each shader node shows a bake badge (spinning while compiling, check when ready, cross on failure) and a shader that is off at startup is not compiled at all, it compiles when switched on. Clicking a texture node shows that texture full screen in place of the final frame at the same size and aspect, refreshed every frame; clicking it again or clicking the screen node returns to the final frame, the shown texture is named in the debug overlay. The README and the diagram rule are updated for the new passes, z-buffers, update badges and toggles.",
-   "noteRu": "Грани и рёбра стали двумя независимыми проходами со своими текстурами и z-буферами. scene.wgsl пишет цвет граней с маской неба и буфер расстояний граней (r32float); wire.wgsl читает его, чтобы не рисовать рёбра за телами (флаг «линии сквозь тела» буфер игнорирует, а без граней отсекать не по чему), считает кольца сфер в своём проходе и пишет свой цвет, предумноженный на покрытие, свою маску неба (1 − покрытие) и свой z-буфер расстояний до линий. blit.wgsl собирает кадр из двух цветов, двух z-буферов и двух масок неба плюс само небо: ребро видно, если его z не дальше z грани, а мягкий край линии подмешивается к граням и небу по маске линии. Пауза больше не костыль с решёткой: полный кадр рисуется сразу в полном разрешении плитками, по одной за кадр через scissor-прямоугольник, и копится в тех же полных текстурах между кадрами, после растяжки кадра движения как подложки; маленькие текстуры наполнения и перебор A/B убраны. Небо помечено как обновляемое по требованию, полные текстуры — как плитки между кадрами. Управление переехало из панели настроек на узлы схемы в духе Blender: узел неба включает и выключает проход неба, узел граней — проход граней, у узла рёбер четыре строки (выключение шейдера, каркас примитивов, рёбра модели, коробки дерева); на каждом узле шейдера значок сборки (крутится при сборке, галочка когда готов, крестик при провале), и шейдер, выключенный при запуске, не компилируется вовсе — он собирается, когда его включат. Клик по узлу-текстуре показывает её на весь экран вместо финального кадра в том же размере и с теми же пропорциями, с обновлением каждый кадр; повторный клик или узел «экран» возвращает финальный кадр, имя показываемой текстуры есть в отладочной строке. README и правило схемы обновлены под новые проходы, z-буферы, значки обновления и тумблеры.",
+   "title": "Render layers with their own frames and z-buffers, a full-screen pannable diagram laid out left to right, and page fonts raised to 12 px or more",
+   "titleRu": "Слои рендера со своими кадрами и z-буферами, полноэкранная перетаскиваемая схема слева направо и шрифты на странице от 12 px",
+   "note": "Faces and edges are now two independent passes with their own textures and z-buffers. scene.wgsl writes the faces colour with the sky mask and the face distance buffer (r32float); wire.wgsl reads that buffer to hide edges behind bodies (the \"edges through bodies\" flag ignores it, and with faces off there is nothing to cut by), computes sphere rings in its own pass, and writes its own colour premultiplied by coverage, its own sky mask (1 - coverage) and its own z-buffer of line distances. blit.wgsl assembles the frame from the two colours, the two z-buffers and the two sky masks plus the sky itself: an edge is visible when its z is not behind the face z, and the soft edge of a line is blended onto faces and sky by the line mask. The pause is no longer a grid-fill kludge: the full frame is drawn directly at full resolution in tiles, one tile per frame with a scissor rect, accumulating in the same full textures across frames, after an upscale of the moving frame as a backdrop; the small fill textures and the A/B ping-pong are gone. The sky is marked as updating on demand, the full textures as tiles between frames. Controls moved from the settings panel onto the diagram nodes in a Blender-like style: the sky node turns the sky pass on and off, the scene node the face pass, the wire node has four rows (shader off, primitive wireframe, mesh edges, tree boxes); each shader node shows a bake badge (spinning while compiling, check when ready, cross on failure) and a shader that is off at startup is not compiled at all, it compiles when switched on. Clicking a texture node shows that texture full screen in place of the final frame at the same size and aspect, refreshed every frame; clicking it again or clicking the screen node returns to the final frame, the shown texture is named in the debug overlay. The README and the diagram rule are updated for the new passes, z-buffers, update badges and toggles. In 1.39.0 the intermediate textures section was redesigned: when opened it now fills the whole screen (fixed overlay, page scrolling locked) and the diagram lives on a pannable field. The left mouse button on empty space drags the field: the stage moves by transform and the dotted grid follows, while nodes and their toggles stay clickable. The field is effectively infinite, with panning clamped so that the outermost node (left, right, top or bottom) can be brought to the middle of the field but no farther; the first open shows the diagram from the top-left when it is wider than the screen (otherwise centered), and resizing re-clamps the offset. With the free field the nodes are no longer packed tightly: the diagram is arranged as a left-to-right data flow in 8 columns — sky.wgsl → sky → scene.wgsl → faces (moving frame and full) → wire.wgsl → edges (moving frame and full) → blit.wgsl → screen — with 240 px nodes, 92 px column gaps and 26 px row gaps, arrows routed through free lanes without crossing nodes. All font sizes on the page are raised to at least 12 px (diagram titles, role lines, toggle rows, info lines, badges, hints, metrics, debug overlay and controls), so node previews and badges grow accordingly. The README and the diagram notes are updated.",
+   "noteRu": "Грани и рёбра стали двумя независимыми проходами со своими текстурами и z-буферами. scene.wgsl пишет цвет граней с маской неба и буфер расстояний граней (r32float); wire.wgsl читает его, чтобы не рисовать рёбра за телами (флаг «линии сквозь тела» буфер игнорирует, а без граней отсекать не по чему), считает кольца сфер в своём проходе и пишет свой цвет, предумноженный на покрытие, свою маску неба (1 − покрытие) и свой z-буфер расстояний до линий. blit.wgsl собирает кадр из двух цветов, двух z-буферов и двух масок неба плюс само небо: ребро видно, если его z не дальше z грани, а мягкий край линии подмешивается к граням и небу по маске линии. Пауза больше не костыль с решёткой: полный кадр рисуется сразу в полном разрешении плитками, по одной за кадр через scissor-прямоугольник, и копится в тех же полных текстурах между кадрами, после растяжки кадра движения как подложки; маленькие текстуры наполнения и перебор A/B убраны. Небо помечено как обновляемое по требованию, полные текстуры — как плитки между кадрами. Управление переехало из панели настроек на узлы схемы в духе Blender: узел неба включает и выключает проход неба, узел граней — проход граней, у узла рёбер четыре строки (выключение шейдера, каркас примитивов, рёбра модели, коробки дерева); на каждом узле шейдера значок сборки (крутится при сборке, галочка когда готов, крестик при провале), и шейдер, выключенный при запуске, не компилируется вовсе — он собирается, когда его включат. Клик по узлу-текстуре показывает её на весь экран вместо финального кадра в том же размере и с теми же пропорциями, с обновлением каждый кадр; повторный клик или узел «экран» возвращает финальный кадр, имя показываемой текстуры есть в отладочной строке. README и правило схемы обновлены под новые проходы, z-буферы, значки обновления и тумблеры. В 1.39.0 раздел «Промежуточные текстуры» переделан: в раскрытом виде он занимает весь экран (fixed-слой, прокрутка страницы заблокирована), а схема лежит на перетаскиваемом поле. Левая кнопка мыши на пустом месте тянет поле: сцена сдвигается трансформацией, точечная сетка едет следом, а узлы и их тумблеры остаются кликабельными. Поле условно бесконечное: сдвиг ограничен так, что самый крайний узел (слева, справа, сверху или снизу) можно довести до середины поля, но не дальше; первый показ открывает схему с левого верхнего края, если она шире экрана (иначе по центру), а при изменении размера окна сдвиг поправляется. Из-за свободного поля узлы больше не теснятся: схема разложена потоком данных слева направо в 8 столбцов — sky.wgsl → небо → scene.wgsl → грани (кадр движения и полный) → wire.wgsl → рёбра (кадр движения и полный) → blit.wgsl → экран — узлы 240 px, зазор между столбцами 92 px, между рядами 26 px, стрелки идут по свободным полосам и не задевают узлы. Все шрифты на странице подняты минимум до 12 px (заголовки схемы, роли, строки тумблеров, строки сведений, значки, подсказки, метрики, отладочная строка и кнопки), поэтому превью и значки в узлах подросли. README и подсказки к схеме обновлены.",
    "depends": [],
    "files": [
     {
@@ -3983,8 +3983,8 @@
     {
      "p": "mini-apps/apps/game-engine/js/ui/textures.js",
      "k": "edit",
-     "n": "diagram rebuilt: shader nodes with toggles and bake badges, texture nodes with update badges and click-to-view, full textures column, variable row heights",
-     "nRu": "схема пересобрана: узлы шейдеров с тумблерами и значками сборки, узлы текстур со значками обновления и кликом-показом, столбец полных текстур, переменная высота рядов"
+     "n": "diagram reopened as a left-to-right 8-column flow (pass → its textures → next pass → screen); full-screen pan field with drag on empty space, clamped to the outermost node reaching the middle; larger diagram fonts",
+     "nRu": "схема переоткрыта потоком слева направо в 8 столбцов (проход → его текстуры → следующий проход → экран); полноэкранное поле с перетаскиванием по пустому месту и ограничением по крайнему узлу в середине; шрифты схемы крупнее"
     },
     {
      "p": "mini-apps/apps/game-engine/js/ui/panels.js",
@@ -4007,38 +4007,38 @@
     {
      "p": "mini-apps/apps/game-engine/app.js",
      "k": "edit",
-     "n": "lazy shader flags, texture panel toggles drive gfx, fail unchecks its toggle, view caption in the debug overlay, tile pass count",
-     "nRu": "флаги ленивой сборки, тумблеры схемы меняют gfx, провал снимает свой тумблер, подпись показа в отладочной строке, число плиток"
+     "n": "version 1.39.0",
+     "nRu": "версия 1.39.0"
     },
     {
      "p": "mini-apps/apps/game-engine/app.json",
      "k": "edit",
-     "n": "version 1.38.0",
-     "nRu": "версия 1.38.0"
+     "n": "version 1.39.0",
+     "nRu": "версия 1.39.0"
     },
     {
      "p": "mini-apps/apps/game-engine/index.html",
      "k": "edit",
-     "n": "frame header bake span removed; diagram captions updated",
-     "nRu": "строка запекания убрана из шапки кадра; подписи схемы обновлены"
+     "n": "diagram content wrapped in .tex-body so the field fills the full-screen section",
+     "nRu": "содержимое схемы обёрнуто в .tex-body, чтобы поле заполняло полноэкранный раздел"
     },
     {
      "p": "mini-apps/apps/game-engine/app.css",
      "k": "edit",
-     "n": "Blender-like node styles, toggle rows, bake badge, update badges, selected texture",
-     "nRu": "стили узлов в духе Blender, строки тумблеров, значок сборки, значки обновления, выбранная текстура"
+     "n": "expanded section fills the screen (fixed overlay, locked page scroll), pannable field with dot grid, all page fonts at least 12 px",
+     "nRu": "раскрытый раздел занимает весь экран (fixed-слой, прокрутка страницы заблокирована), перетаскиваемое поле с точечной сеткой, все шрифты страницы не меньше 12 px"
     },
     {
      "p": "mini-apps/apps/game-engine/strings.tsv",
      "k": "edit",
-     "n": "new captions for layers, z-buffers, update badges, bake states and the viewer",
-     "nRu": "новые надписи для слоёв, z-буферов, значков обновления, состояний сборки и показа"
+     "n": "diagram note and hint describe the left-to-right flow, full-screen field and pan",
+     "nRu": "подписи и подсказка схемы описывают поток слева направо, полноэкранное поле и перетаскивание"
     },
     {
      "p": "mini-apps/apps/game-engine/README.md",
      "k": "edit",
-     "n": "two z-buffers, assembly, tile pause, lazy shaders, diagram controls, click-to-view and the extended diagram rule",
-     "nRu": "два z-буфера, сборка, пауза плитками, ленивые шейдеры, управление на схеме, клик-показ и расширенное правило схемы"
+     "n": "docs updated: left-to-right layout, full-screen pan field and its boundary, 12 px minimum font",
+     "nRu": "документация обновлена: раскладка слева направо, полноэкранное поле и его граница, минимальный шрифт 12 px"
     }
    ]
   }
