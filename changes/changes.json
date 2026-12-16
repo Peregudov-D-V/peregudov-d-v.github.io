@@ -3933,70 +3933,112 @@
     }
    ]
   },
-  {
+    {
    "id": "game-engine-textures",
    "date": "2026-12-16",
    "area": "apps",
    "w": "big",
-   "title": "The engine shows its intermediate textures and the pipeline diagram without rendering the scene again",
-   "titleRu": "Движок показывает промежуточные текстуры и блок-схему проходов — без повторного рендера сцены",
-   "note": "A frame is assembled by four passes and until now only the last one was visible: what the sky, the bodies and the distance buffer actually contain could be judged only by the final picture. The engine page now has a collapsible section between the frame and the scene settings with nine cells: the sky texture, the moving frame, its sky mask, both full frames, the fill pass and the three distance buffers. Nothing is drawn a second time — each cell is the finished texture copied back from the GPU and laid out into a small canvas. Numbers have no colour, so distance buffers get a logarithmic ramp (near is yellow, far is dark blue, sky is grey) and the mask is shown in grey; the caption under a cell names the shader that owns the texture, its real size, the format and the range of distances, and says plainly when a pass has not written there yet or when no ray hit a surface. Reading a frame back costs megabytes, so while the section is open every drawn frame takes one readback: a single buffer, a single submit, one wait, and only every step-th row of each texture is copied. Folded, no copies happen at all. The section shows a block diagram of the render as it works: sky.wgsl, scene.wgsl and wire.wgsl draw their own textures (sky; the frame with colour and mask plus distances; edges over the frame), the frame is assembled from them, and the path depends on pause — while the scene moves the small moving frame goes to the screen, paused the scene.wgsl fill pass draws grid points that blit.wgsl merges into full frames A and B, the high-resolution render — and the last pass blit.wgsl puts the frame and the sky by mask onto the screen, the last node being the final render. CPU buffers are left off the diagram on purpose. Arrows run only through free lanes between columns and never cross a node. The diagram is not drawn by hand: nodes and links come from the NODES and LINKS lists in js/ui/textures.js, textures from renderer.previewSources, and a texture missing from NODES falls into a dashed «not on the diagram» row as a reminder. The README states the rule: a new pass or texture is added to those lists, never drawn.",
-   "noteRu": "Кадр собирается четырьмя проходами, и до сих пор был виден только последний: что именно лежит в текстуре неба, в кадре тел и в буфере расстояний, можно было судить лишь по итоговой картинке. Теперь на странице движка между кадром и настройками сцены есть разворачиваемый раздел из девяти клеток: текстура неба, кадр движения, его маска неба, оба полных кадра, проход наполнения и три буфера расстояний. Ничего не рисуется заново — каждая клетка это готовая текстура, скопированная с видеокарты и разложенная в маленький canvas. У чисел нет цвета, поэтому буферы расстояний раскрашиваются логарифмическим градиентом (близко — жёлтое, далеко — тёмно-синее, небо — серое), а маска показывается серым; подпись под клеткой называет шейдер-владельца текстуры, её настоящий размер, формат и пределы расстояний, и честно говорит, когда проход сюда ещё не писал или когда ни один луч не попал в поверхность. Чтение кадра с видеокарты стоит мегабайты, поэтому пока раздел раскрыт, каждый отрисованный кадр — один забор: один буфер, одна отправка, одно ожидание, и у каждой текстуры берётся только каждая step-я строка. Свёрнут — копий нет вовсе. Раздел показывает блок-схему рендера, как он устроен: sky.wgsl, scene.wgsl и wire.wgsl рисуют свои текстуры (небо; кадр с цветом и маской плюс расстояния; рёбра поверх кадра), из них собирается кадр, и путь зависит от паузы — пока сцена движется, на экран идёт маленький кадр движения, на паузе scene.wgsl с шагом решётки рисует точки в проход наполнения, а blit.wgsl сливает их в полные кадры A и B — это рендер в высоком разрешении — и последний проход blit.wgsl кладёт кадр и небо по маске на экран; последний узел — финальный рендер. Буферы процессора на схему не выведены намеренно. Стрелки идут только по свободным полосам между столбцами и не пересекают таблички. Схема не рисуется руками: узлы и связи берутся из списков NODES и LINKS в js/ui/textures.js, текстуры — из renderer.previewSources, а текстура, которой нет в NODES, падает в пунктирный ряд «не на схеме» как напоминание. В README прописано правило: новый проход или текстура добавляются в эти списки, а не рисуются.",
+   "title": "Render layers split: separate frames and z-buffers for faces and edges, controls and texture viewing on the diagram",
+   "titleRu": "Слои рендера разделены: у граней и рёбер свои кадры и z-буферы, управление и просмотр текстур на схеме",
+   "note": "Faces and edges are now two independent passes with their own textures and z-buffers. scene.wgsl writes the faces colour with the sky mask and the face distance buffer (r32float); wire.wgsl reads that buffer to hide edges behind bodies (the \"edges through bodies\" flag ignores it, and with faces off there is nothing to cut by), computes sphere rings in its own pass, and writes its own colour premultiplied by coverage, its own sky mask (1 - coverage) and its own z-buffer of line distances. blit.wgsl assembles the frame from the two colours, the two z-buffers and the two sky masks plus the sky itself: an edge is visible when its z is not behind the face z, and the soft edge of a line is blended onto faces and sky by the line mask. The pause is no longer a grid-fill kludge: the full frame is drawn directly at full resolution in tiles, one tile per frame with a scissor rect, accumulating in the same full textures across frames, after an upscale of the moving frame as a backdrop; the small fill textures and the A/B ping-pong are gone. The sky is marked as updating on demand, the full textures as tiles between frames. Controls moved from the settings panel onto the diagram nodes in a Blender-like style: the sky node turns the sky pass on and off, the scene node the face pass, the wire node has four rows (shader off, primitive wireframe, mesh edges, tree boxes); each shader node shows a bake badge (spinning while compiling, check when ready, cross on failure) and a shader that is off at startup is not compiled at all, it compiles when switched on. Clicking a texture node shows that texture full screen in place of the final frame at the same size and aspect, refreshed every frame; clicking it again or clicking the screen node returns to the final frame, the shown texture is named in the debug overlay. The README and the diagram rule are updated for the new passes, z-buffers, update badges and toggles.",
+   "noteRu": "Грани и рёбра стали двумя независимыми проходами со своими текстурами и z-буферами. scene.wgsl пишет цвет граней с маской неба и буфер расстояний граней (r32float); wire.wgsl читает его, чтобы не рисовать рёбра за телами (флаг «линии сквозь тела» буфер игнорирует, а без граней отсекать не по чему), считает кольца сфер в своём проходе и пишет свой цвет, предумноженный на покрытие, свою маску неба (1 − покрытие) и свой z-буфер расстояний до линий. blit.wgsl собирает кадр из двух цветов, двух z-буферов и двух масок неба плюс само небо: ребро видно, если его z не дальше z грани, а мягкий край линии подмешивается к граням и небу по маске линии. Пауза больше не костыль с решёткой: полный кадр рисуется сразу в полном разрешении плитками, по одной за кадр через scissor-прямоугольник, и копится в тех же полных текстурах между кадрами, после растяжки кадра движения как подложки; маленькие текстуры наполнения и перебор A/B убраны. Небо помечено как обновляемое по требованию, полные текстуры — как плитки между кадрами. Управление переехало из панели настроек на узлы схемы в духе Blender: узел неба включает и выключает проход неба, узел граней — проход граней, у узла рёбер четыре строки (выключение шейдера, каркас примитивов, рёбра модели, коробки дерева); на каждом узле шейдера значок сборки (крутится при сборке, галочка когда готов, крестик при провале), и шейдер, выключенный при запуске, не компилируется вовсе — он собирается, когда его включат. Клик по узлу-текстуре показывает её на весь экран вместо финального кадра в том же размере и с теми же пропорциями, с обновлением каждый кадр; повторный клик или узел «экран» возвращает финальный кадр, имя показываемой текстуры есть в отладочной строке. README и правило схемы обновлены под новые проходы, z-буферы, значки обновления и тумблеры.",
    "depends": [],
    "files": [
     {
+     "p": "mini-apps/apps/game-engine/shaders/scene.wgsl",
+     "k": "edit",
+     "n": "faces only: colour + sky mask and face distances, one pipeline, fill grid branch removed",
+     "nRu": "только грани: цвет + маска неба и расстояния граней, один пайплайн, ветка решётки убрана"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/shaders/wire.wgsl",
+     "k": "edit",
+     "n": "own frame (colour x cover, sky mask 1 - cover) and own z-buffer; sphere rings here; reads face z unless the through flag is set",
+     "nRu": "свой кадр (цвет × покрытие, маска неба 1 − покрытие) и свой z-буфер; кольца сфер здесь; читает z граней, если не включён флаг «сквозь»"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/shaders/wires.wgsl",
+     "k": "edit",
+     "n": "overlays return the distance of the winning line for the edge z-buffer",
+     "nRu": "оверлеи возвращают расстояние выбранной линии для z-буфера рёбер"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/shaders/blit.wgsl",
+     "k": "edit",
+     "n": "assembly from faces, edges, two z-buffers and two sky masks; colour/depth copies for the tile backdrop; depth ramp viewer",
+     "nRu": "сборка из граней, рёбер, двух z-буферов и двух масок неба; копии цвета/расстояний для подложки плиток; показ буфера расстояний"
+    },
+    {
      "p": "mini-apps/apps/game-engine/js/gfx/renderer.js",
      "k": "edit",
-     "n": "previewSources and previewAll: one readback of all textures per drawn frame, the colour ramp for distances, the screen composed as fs_present, COPY_SRC on the frame textures",
-     "nRu": "previewSources и previewAll: один забор всех текстур за отрисованный кадр, градиент для расстояний, экран по формуле fs_present, COPY_SRC у текстур кадра"
+     "n": "four textures per set (moving and full), separate wire pass and texture, tile-by-tile pause fill, lazy sky/scene/wire compilation, texture viewer pipelines, previews of all layers with update modes",
+     "nRu": "четыре текстуры на набор (движение и полный), свой проход и текстура рёбер, наполнение паузы плитками, ленивая сборка неба/граней/рёбер, пайплайны показа текстуры, превью всех слоёв с режимом обновления"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/js/scene/pack.js",
+     "k": "edit",
+     "n": "pass switches: faces and edges are independent layers; objectsOn derived",
+     "nRu": "рубильники проходов: грани и рёбра — независимые слои; objectsOn вычисляется"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/js/ui/textures.js",
+     "k": "edit",
+     "n": "diagram rebuilt: shader nodes with toggles and bake badges, texture nodes with update badges and click-to-view, full textures column, variable row heights",
+     "nRu": "схема пересобрана: узлы шейдеров с тумблерами и значками сборки, узлы текстур со значками обновления и кликом-показом, столбец полных текстур, переменная высота рядов"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/js/ui/panels.js",
+     "k": "edit",
+     "n": "visibility toggles and bake marks removed from the panel: they moved to the diagram",
+     "nRu": "рубильники видимости и значки запекания убраны из панели: они переехали на схему"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/js/ui/hud.js",
+     "k": "edit",
+     "n": "bake line in the frame header removed",
+     "nRu": "строка запекания в шапке кадра убрана"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/js/gfx/diagnose.js",
+     "k": "edit",
+     "n": "diagnostics report the new lazy pipeline states",
+     "nRu": "диагностика сообщает новые состояния ленивых пайплайнов"
     },
     {
      "p": "mini-apps/apps/game-engine/app.js",
      "k": "edit",
-     "n": "after every drawn frame the texture panel is asked to refresh",
-     "nRu": "после каждого отрисованного кадра панель текстур получает запрос на обновление"
+     "n": "lazy shader flags, texture panel toggles drive gfx, fail unchecks its toggle, view caption in the debug overlay, tile pass count",
+     "nRu": "флаги ленивой сборки, тумблеры схемы меняют gfx, провал снимает свой тумблер, подпись показа в отладочной строке, число плиток"
     },
     {
-     "p": "mini-apps/apps/game-engine/js/ui/textures.js",
-     "k": "add",
-     "n": "the section itself: diagram nodes and links, arrows through free lanes without crossing a node, a texture in every node, refreshed on every drawn frame",
-     "nRu": "сам раздел: узлы и связи схемы, стрелки по свободным полосам без пересечения узлов, текстура в каждом узле, обновление каждый отрисованный кадр"
+     "p": "mini-apps/apps/game-engine/app.json",
+     "k": "edit",
+     "n": "version 1.38.0",
+     "nRu": "версия 1.38.0"
     },
     {
      "p": "mini-apps/apps/game-engine/index.html",
      "k": "edit",
-     "n": "the collapsible section between the frame and the scene settings, the new script",
-     "nRu": "разворачиваемый раздел между кадром и настройками сцены, новый скрипт"
+     "n": "frame header bake span removed; diagram captions updated",
+     "nRu": "строка запекания убрана из шапки кадра; подписи схемы обновлены"
     },
     {
      "p": "mini-apps/apps/game-engine/app.css",
      "k": "edit",
-     "n": "diagram stage, nodes, arrows and the section header",
-     "nRu": "поле схемы, узлы, стрелки и заголовок раздела"
+     "n": "Blender-like node styles, toggle rows, bake badge, update badges, selected texture",
+     "nRu": "стили узлов в духе Blender, строки тумблеров, значок сборки, значки обновления, выбранная текстура"
     },
     {
      "p": "mini-apps/apps/game-engine/strings.tsv",
      "k": "edit",
-     "n": "the new captions: what each texture is, not drawn yet, sky only",
-     "nRu": "новые надписи: что за текстура, проход не рисовал, только небо"
+     "n": "new captions for layers, z-buffers, update badges, bake states and the viewer",
+     "nRu": "новые надписи для слоёв, z-буферов, значков обновления, состояний сборки и показа"
     },
     {
      "p": "mini-apps/apps/game-engine/README.md",
      "k": "edit",
-     "n": "the diagram, per-frame refresh and the rule for extending the diagram",
-     "nRu": "как устроена схема, покадровое обновление и правило расширения схемы"
-    },
-    {
-     "p": "tools/jscheck.js",
-     "k": "edit",
-     "n": "checks all app scripts recursively: the game-engine tree under js/ was never syntax-checked",
-     "nRu": "проверяет все скрипты приложений рекурсивно: дерево game-engine в js/ вообще не проверялось на синтаксис"
-    },
-    {
-     "p": "tools/gedesk/probe.py",
-     "k": "edit",
-     "n": "the browser is looked up by version instead of a hardcoded Edge path",
-     "nRu": "браузер ищется по версии вместо жёсткого пути к Edge"
+     "n": "two z-buffers, assembly, tile pause, lazy shaders, diagram controls, click-to-view and the extended diagram rule",
+     "nRu": "два z-буфера, сборка, пауза плитками, ленивые шейдеры, управление на схеме, клик-показ и расширенное правило схемы"
     }
    ]
   }
