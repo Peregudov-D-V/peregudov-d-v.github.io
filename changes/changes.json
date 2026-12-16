@@ -1378,12 +1378,6 @@
    ],
    "files": [
     {
-     "p": "mini-apps/apps/game-engine/app.js",
-     "k": "edit",
-     "n": "after every drawn frame the texture panel is asked to refresh",
-     "nRu": "после каждого отрисованного кадра панель текстур получает запрос на обновление"
-    },
-    {
      "p": "mini-apps/apps/game-engine/index.html",
      "k": "add",
      "n": "page of the engine",
@@ -3955,6 +3949,12 @@
      "k": "edit",
      "n": "previewSources and previewAll: one readback of all textures per drawn frame, the colour ramp for distances, the screen composed as fs_present, COPY_SRC on the frame textures",
      "nRu": "previewSources и previewAll: один забор всех текстур за отрисованный кадр, градиент для расстояний, экран по формуле fs_present, COPY_SRC у текстур кадра"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/app.js",
+     "k": "edit",
+     "n": "after every drawn frame the texture panel is asked to refresh",
+     "nRu": "после каждого отрисованного кадра панель текстур получает запрос на обновление"
     },
     {
      "p": "mini-apps/apps/game-engine/js/ui/textures.js",
