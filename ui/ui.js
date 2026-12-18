@@ -17,8 +17,9 @@
  *     data-i18n-aria, в коде — t('ключ', 'English fallback'); если таблица не загрузилась,
  *     виден английский текст из файла страницы, а не ключи;
  *   * шапка: логотип-ссылка на главную, значки темы и языка, имя вошедшего (или «Войти»);
- *   * подвал: GitHub, изменения (сразу на последнее), вход или аккаунт, авторство,
- *     версия сайта и время последнего изменения (из /site.json) — один на весь сайт;
+ *   * подвал: GitHub, изменения (сразу на последнее), вход или аккаунт, авторство
+ *     и версия с датой последнего изменения того под-сайта, на странице которого он стоит
+ *     (мини-приложение — его app.json, остальное — /site.json) — один на весь сайт;
  *   * выбор хранится в localStorage (ui.theme, ui.lang) и на сервере (data\users\<id>\prefs.json,
  *     маршруты GET|POST /__prefs) — серверные значения главнее кеша.
  *
@@ -83,7 +84,9 @@ var NO_ACC = cfg('data-account') === '0';
 var NO_FOOT = cfg('data-foot') === '0';
 var GITHUB = cfg('data-github') || 'https://github.com/Peregudov-D-V';
 var CHANGES = cfg('data-changes-href') || '/changes/';
-// версия и время последнего изменения сайта: /site.json рядом с корнем (его пишет publish_home.ps1)
+// версия и дата последнего изменения СВОЕГО под-сайта (у каждого она своя):
+// главная и её страницы — /site.json (его пишет publish_home.ps1),
+// мини-приложение — app.json его папки (version, updated — паспорт приложения)
 var SITE_JSON = cfg('data-version-href') || (BASE.replace(/ui\/$/, '') + 'site.json');
 
 var THEMES = ['dark', 'light', 'auto'];
@@ -100,7 +103,8 @@ var tbl = { langs: [], col: {}, rows: 0, ready: false, failed: false };
 var appliedLang = '';
 var online = null;            // null — неизвестно, true — сервер отвечает, false — нет
 var extras = [];              // свои элементы страниц (UI.add)
-var siteVer = null;           // { version:'1.0.1', updated: <мс> } — из /site.json
+var extras = [];              // свои элементы страниц (UI.add)
+var siteVer = null;           // { version, updated:<мс>, dateOnly, name } своего под-сайта
 var siteVerAsked = false;     // спрашивали один раз за загрузку страницы
 
 /* ---------- мелочи ---------- */
@@ -446,45 +450,81 @@ function mountBars() {
  * Содержимое собирается здесь, надписи — из таблицы шаблона (ui.*).
  * data-account="0" (на теге <script> или на самом месте) убирает строку входа:
  * на страницах входа и настроек она не нужна — там человек и так у формы.
- * В подписи — версия сайта и время последнего изменения: их берём из /site.json,
- * который publish_home.ps1 обновляет при каждой публикации (version +1, updated — время).
+ * В подписи — версия и дата последнего изменения СВОЕГО под-сайта:
+ *   /mini-apps/apps/<id>/…  — app.json этого приложения (version, updated — только дата);
+ *   остальные страницы      — /site.json (его publish_home.ps1 обновляет при каждой
+ *                             публикации: version +1, updated — время с поясом).
+ * Свой файл — data-version-href="…" на теге <script>.
  * Ссылка «Изменения» ведёт сразу на последнее событие журнала: /changes/#latest. */
 
-/* время изменения словами языка страницы: «19.12.2026 01:50» */
-function fmtWhen(ms) {
+/* чей под-сайт: мини-приложение (его app.json) или главная (/site.json) */
+function verSource() {
+  var manual = cfg('data-version-href');
+  if (manual) return { url: manual, kind: 'file' };
+  var p = '';
+  try { p = String(location.pathname || ''); } catch (e) {}
+  var m = /^(.*\/mini-apps\/apps\/[A-Za-z0-9_-]+\/)/.exec(p);
+  if (m) return { url: m[1] + 'app.json', kind: 'app' };
+  return { url: SITE_JSON, kind: 'site' };
+}
+
+/* время изменения словами языка страницы: «19.12.2026 01:50»; у приложений в паспорте
+   только дата — тогда без часов */
+function fmtWhen(ms, dateOnly) {
   if (!ms) return '';
   try {
-    var s = new Date(ms).toLocaleString(langNow(), {
-      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
-    });
-    return String(s).replace(/,\s*/, ' ');
+    var o = dateOnly
+      ? { year: 'numeric', month: '2-digit', day: '2-digit' }
+      : { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' };
+    return String(new Date(ms).toLocaleString(langNow(), o)).replace(/,\s*/, ' ');
   } catch (e) { return ''; }
+}
+
+/* version + updated: у главной updated — ISO с временем, у app.json — обычно YYYY-MM-DD */
+function verParse(j, kind) {
+  if (!j || typeof j !== 'object') return null;
+  var v = String(j.version || '').replace(/^\s+|\s+$/g, '');
+  var u = String(j.updated || '').replace(/^\s+|\s+$/g, '');
+  var ms = 0, dateOnly = false, d;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(u)) {
+    d = u.split('-');
+    ms = new Date(+d[0], +d[1] - 1, +d[2]).getTime() || 0;
+    dateOnly = true;
+  } else {
+    ms = Date.parse(u) || 0;
+  }
+  if (!v && !ms) return null;
+  var nm = '';
+  if (kind === 'app') {
+    nm = String(langNow() === 'ru' ? (j.nameRu || j.name || '') : (j.name || j.nameRu || '')).replace(/^\s+|\s+$/g, '');
+  }
+  return { version: v, updated: ms, dateOnly: dateOnly, name: nm };
 }
 
 function loadSiteVer() {
   if (siteVerAsked || NO_FOOT || !window.fetch) return;
   siteVerAsked = true;
-  fetch(SITE_JSON, { cache: 'no-store' })
+  var src = verSource();
+  fetch(src.url, { cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) {
-      if (!j || typeof j !== 'object') return;
-      var v = String(j.version || '').replace(/^\s+|\s+$/g, '');
-      var u = Date.parse(j.updated || '') || 0;
-      if (!v && !u) return;
-      siteVer = { version: v, updated: u };
+      var got = verParse(j, src.kind);
+      if (!got) return;
+      siteVer = got;
       mountFeet();   // перерисовать подвал уже с версией
     })
     .catch(function () {});
 }
 
-/* «· v1.0.1 · 19.12.2026 01:50» в строке авторства; пока /site.json не прочитан — ничего */
+/* «· v1.0.1 · 19.12.2026 01:50» главной или «· Игровой движок v1.48.0 · 19.12.2026»
+   приложения — в строке авторства; пока файл не прочитан — ничего */
 function footVer() {
   if (!siteVer || (!siteVer.version && !siteVer.updated)) return null;
-  var when = fmtWhen(siteVer.updated);
+  var when = fmtWhen(siteVer.updated, siteVer.dateOnly);
   var text = [], words = [];
   if (siteVer.version) {
-    text.push('v' + siteVer.version);
-    words.push(t('ui.foot.ver', 'Version') + ' ' + siteVer.version);
+    text.push((siteVer.name ? siteVer.name + ' ' : '') + 'v' + siteVer.version);
+    words.push((siteVer.name ? siteVer.name + ' — ' : '') + t('ui.foot.ver', 'Version') + ' ' + siteVer.version);
   }
   if (when) {
     text.push(when);
