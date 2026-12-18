@@ -4049,8 +4049,8 @@
    "w": "small",
    "title": "The footer shows the version and last-change date of the current sub-site (home — site.json, a mini-app — its app.json); Changes opens the latest change; sign-in reads simply “Sign in to your account”",
    "titleRu": "Подвал показывает версию и дату последнего изменения своего под-сайта (главная — site.json, мини-приложение — его app.json); «Изменения» открывают последнее изменение; вместо адреса входа — «Войти в аккаунт»",
-   "note": "The shared footer (ui/ui.js) reads the version file of the sub-site the page belongs to and adds the version and the last-change date to the copyright line: a mini-app page (/mini-apps/apps/<id>/...) takes its own app.json (version, updated, plus nameRu/name), the rest — /site.json, e.g. “v1.0.1 · 19.12.2026 01:50” on the home pages and “Игровой движок v1.48.0 · 19.12.2026” on the game engine page. publish_home.ps1 rewrites site.json on every publish: the last number of version goes up by one, updated is the publish time with the time zone. An updated of the form YYYY-MM-DD (as in app.json) is shown without hours. The “Changes” link in the footer leads to /changes/#latest; the journal understands an address hash — #latest opens the newest event, #<id> an event by name — and scrolls to its details. The footer sign-in link no longer prints the address of the sign-in page, it just says “Sign in to your account” (ui.foot.signin).",
-   "noteRu": "Общий подвал (ui/ui.js) читает файл версии того под-сайта, на странице которого стоит, и добавляет в строку авторства версию и дату последнего изменения: страница мини-приложения (/mini-apps/apps/<id>/...) берёт свой app.json (version, updated, плюс nameRu/name), остальные — /site.json, например «v1.0.1 · 19.12.2026 01:50» на страницах главной и «Игровой движок v1.48.0 · 19.12.2026» на странице движка. publish_home.ps1 переписывает site.json при каждой публикации: последнее число version растёт на единицу, updated — время публикации с часовым поясом. updated вида YYYY-MM-DD (как в app.json) показывается без часов. Ссылка «Изменения» в подвале ведёт на /changes/#latest; журнал понимает решётку в адресе — #latest открывает последнее событие, #<id> событие по имени — и прокручивает к подробностям. Ссылка входа в подвале больше не печатает адрес страницы входа, а просто говорит «Войти в аккаунт» (ui.foot.signin).",
+   "note": "The shared footer (ui/ui.js) reads the version file of the sub-site the page belongs to and adds the version and the last-change date to the copyright line: a mini-app page (/mini-apps/apps/<id>/...) takes its own app.json (version, updated, plus nameRu/name), the rest — /site.json, e.g. “v1.0.1 · 19.12.2026 01:50” on the home pages and “Игровой движок v1.48.0 · 19.12.2026” on the game engine page. publish_home.ps1 rewrites site.json on every publish: the last number of version goes up by one, updated is the publish time with the time zone. An updated of the form YYYY-MM-DD (as in app.json) is shown without hours. The “Changes” link in the footer leads to the latest change of that same sub-site: /changes/#latest:site for the home pages, /changes/#latest:app:<id> for a mini-app; the journal finds that event by its files (mini-apps/apps/<id>/… for an app, the home repo files for the main site), opens it and scrolls to its details. The journal also understands #latest (newest of all), #latest:chat and #<id> (an event by name). The footer sign-in link no longer prints the address of the sign-in page, it just says “Sign in to your account” (ui.foot.signin).",
+   "noteRu": "Общий подвал (ui/ui.js) читает файл версии того под-сайта, на странице которого стоит, и добавляет в строку авторства версию и дату последнего изменения: страница мини-приложения (/mini-apps/apps/<id>/...) берёт свой app.json (version, updated, плюс nameRu/name), остальные — /site.json, например «v1.0.1 · 19.12.2026 01:50» на страницах главной и «Игровой движок v1.48.0 · 19.12.2026» на странице движка. publish_home.ps1 переписывает site.json при каждой публикации: последнее число version растёт на единицу, updated — время публикации с часовым поясом. updated вида YYYY-MM-DD (как в app.json) показывается без часов. Ссылка «Изменения» в подвале ведёт на последнее изменение того же под-сайта: /changes/#latest:site для страниц главной, /changes/#latest:app:<id> для мини-приложения; журнал находит такое событие по его файлам (mini-apps/apps/<id>/… для приложения, файлы репозитория главной для самого сайта), открывает его и прокручивает к подробностям. Журнал понимает ещё #latest (последнее вообще), #latest:chat и #<id> (событие по имени). Ссылка входа в подвале больше не печатает адрес страницы входа, а просто говорит «Войти в аккаунт» (ui.foot.signin).",
    "depends": [],
    "files": [
     {
@@ -4080,8 +4080,8 @@
     {
      "p": "changes/index.html",
      "k": "edit",
-     "n": "open an event from the address: #latest or #<id>, scroll to its details",
-     "nRu": "открытие события по адресу: #latest или #<id>, прокрутка к подробностям"
+     "n": "open an event from the address: #latest, #latest:site, #latest:app:<id>, #<id>, scroll to its details",
+     "nRu": "открытие события по адресу: #latest, #latest:site, #latest:app:<id>, #<id>, прокрутка к подробностям"
     },
     {
      "p": "publish_home.ps1",
@@ -4106,6 +4106,81 @@
      "k": "edit",
      "n": "rules: footer version from site.json, Changes leads to #latest",
      "nRu": "правила: версия подвала из site.json, «Изменения» ведут на #latest"
+    }
+   ]
+  },
+  {
+   "id": "game-engine-1-48",
+   "date": "2026-12-19",
+   "area": "apps",
+   "w": "big",
+   "title": "Game engine 1.43–1.48: GPU buffers and video memory on the render diagram, per-stage GPU timestamps on standard WebGPU, interface cleanup, collapsible debug list and the site footer",
+   "titleRu": "Игровой движок 1.43–1.48: буферы GPU и видеопамять на схеме рендера, метки времени стадий GPU на стандартном WebGPU, чистка интерфейса, сворачиваемый список отладки и подвал сайта",
+   "note": "Engine releases of the day. 1.43 — a GPU buffers column on the render diagram: the data list and size in bytes of every buffer, sizes of textures, and total video memory in sum. 1.44 — under the binding label, when the buffer was last written on the GPU (every frame / N frames ago / over 1 s without updates); since 1.48 in seconds. 1.45–1.46 — GPU stage timestamps (sky, faces, edges, blit) via the standard timestampWrites field of the pass description, so they work in an ordinary browser without developer flags; frame share and milliseconds in the performance panel, in the debug line and in pass node headers. 1.47 — metrics under the frame are gone (fps and frame time only in the tools), a compact scene line “objects · frame cost · loaded” stays under the frame; controls moved onto the render diagram (pause, shadows, edges through bodies). 1.48 — the Debug section starts with the “debug over frame” checkbox (off by default) that unfolds the list of debug line parts; the Render diagram rename, compact big numbers, buffer update times in seconds, and the shared site footer from the template (/ui/ui.js).",
+   "noteRu": "Выпуски движка за день. 1.43 — на схеме рендера столбец буферов GPU: список данных и размер в байтах у каждого буфера, размеры текстур, в сумме занятая видеопамять. 1.44 — под подписью привязки, когда буфер последний раз писали на GPU (каждый кадр / N кадров назад / более 1 с без обновлений); с 1.48 — в секундах. 1.45–1.46 — метки времени стадий GPU (небо, грани, рёбра, сборка) через стандартное поле timestampWrites в описании прохода — работают в обычном браузере, без флагов разработчика; доля времени кадра и миллисекунды в панели инструментов, в отладочной строке и в шапках узлов проходов. 1.47 — метрики под кадром убраны (fps и время кадра только в инструментах), под рамкой осталась компактная строка сцены «объектов · цена кадра · загружено»; элементы управления перенесены на схему рендера (пауза, тени, рёбра сквозь тела). 1.48 — раздел «Отладка» начинается с галочки «отладка поверх кадра» (снята по умолчанию), которая разворачивает список частей отладочной строки; переименование в «Схему рендера», компактные большие числа, время обновления буферов в секундах и общий подвал сайта из шаблона (/ui/ui.js).",
+   "depends": [
+    "game-engine-textures"
+   ],
+   "files": [
+    {
+     "p": "mini-apps/apps/game-engine/app.json",
+     "k": "edit",
+     "n": "version 1.48.0, updated 2026-12-19",
+     "nRu": "версия 1.48.0, обновлён 2026-12-19"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/index.html",
+     "k": "edit",
+     "n": "site footer place (data-ui=foot), controls on the render diagram",
+     "nRu": "место подвала сайта (data-ui=foot), элементы управления на схеме рендера"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/app.js",
+     "k": "edit",
+     "n": "BUILD 1.48.0, settings migration gfx.v = 5",
+     "nRu": "BUILD 1.48.0, миграция настроек gfx.v = 5"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/js/gfx/renderer.js",
+     "k": "edit",
+     "n": "per-stage GPU timestamps via timestampWrites, buffer write times, buffer and texture sizes",
+     "nRu": "метки времени стадий GPU через timestampWrites, время записи буферов, размеры буферов и текстур"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/js/perf/perf.js",
+     "k": "edit",
+     "n": "frame share of GPU stages, perf panel without the under-frame line",
+     "nRu": "доля стадий GPU в кадре, панель производительности без строки под кадром"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/js/ui/hud.js",
+     "k": "edit",
+     "n": "scene status line, debug section with the debug-over-frame checkbox and part list",
+     "nRu": "строка состояния сцены, раздел отладки с галочкой «отладка поверх кадра» и списком частей"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/js/ui/textures.js",
+     "k": "edit",
+     "n": "GPU buffers on the diagram, update badges in seconds, stage share in pass headers",
+     "nRu": "буферы GPU на схеме, значки времени обновления в секундах, доля стадий в шапках проходов"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/js/ui/panels.js",
+     "k": "edit",
+     "n": "controls moved to the diagram, compact big numbers",
+     "nRu": "элементы управления перенесены на схему, компактные большие числа"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/strings.tsv",
+     "k": "edit",
+     "n": "texts for the debug section, scene line, diagram",
+     "nRu": "надписи раздела отладки, строки сцены, схемы"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/README.md",
+     "k": "edit",
+     "n": "sections for 1.43–1.48",
+     "nRu": "разделы про 1.43–1.48"
     }
    ]
   }
