@@ -494,11 +494,20 @@ function verParse(j, kind) {
     ms = Date.parse(u) || 0;
   }
   if (!v && !ms) return null;
-  var nm = '';
+  // имя приложения берём на обоих языках: язык страницы известен только после таблицы
+  // надписей, а паспорт читается раньше — выбираем в footVer() при отрисовке
+  var nm = '', nmRu = '';
   if (kind === 'app') {
-    nm = String(langNow() === 'ru' ? (j.nameRu || j.name || '') : (j.name || j.nameRu || '')).replace(/^\s+|\s+$/g, '');
+    nm = String(j.name || '').replace(/^\s+|\s+$/g, '');
+    nmRu = String(j.nameRu || '').replace(/^\s+|\s+$/g, '');
   }
-  return { version: v, updated: ms, dateOnly: dateOnly, name: nm };
+  return { version: v, updated: ms, dateOnly: dateOnly, name: nm, nameRu: nmRu };
+}
+
+/* имя под-сайта на языке страницы (у главной его нет — только версия) */
+function verName() {
+  if (!siteVer) return '';
+  return langNow() === 'ru' ? (siteVer.nameRu || siteVer.name || '') : (siteVer.name || siteVer.nameRu || '');
 }
 
 function loadSiteVer() {
@@ -521,10 +530,11 @@ function loadSiteVer() {
 function footVer() {
   if (!siteVer || (!siteVer.version && !siteVer.updated)) return null;
   var when = fmtWhen(siteVer.updated, siteVer.dateOnly);
+  var nm = verName();
   var text = [], words = [];
   if (siteVer.version) {
-    text.push((siteVer.name ? siteVer.name + ' ' : '') + 'v' + siteVer.version);
-    words.push((siteVer.name ? siteVer.name + ' — ' : '') + t('ui.foot.ver', 'Version') + ' ' + siteVer.version);
+    text.push((nm ? nm + ' ' : '') + 'v' + siteVer.version);
+    words.push((nm ? nm + ' — ' : '') + t('ui.foot.ver', 'Version') + ' ' + siteVer.version);
   }
   if (when) {
     text.push(when);
