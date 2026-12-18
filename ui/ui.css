@@ -85,6 +85,7 @@ html[data-theme="light"]{
 .uifoot .uf-a:focus-visible{outline:2px solid var(--ub-line2);outline-offset:2px}
 .uifoot .uf-sep{color:var(--ub-tx3)}
 .uifoot .uf-copy{margin-top:4px;color:var(--ub-tx3)}
+.uifoot .uf-ver{white-space:nowrap}
 
 /* ---------- свои элементы страницы (UI.add) ---------- */
 .ub-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:9px;
