@@ -346,13 +346,49 @@ function pickCell(p, id) {
 }
 function resetPick() { MODE = ''; FILE = ''; EVSEL = ''; CELL = ''; draw(); }
 
-/* адрес с решёткой сразу открывает событие: #latest — последнее изменение
-   (так ведёт ссылка «Изменения» из подвала), #<id> — событие по имени */
+/* какой файл относится к под-сайту (scope из адреса):
+   app:<id> — мини-приложение (mini-apps/apps/<id>/…),
+   site — главная и её страницы (peregudov-d-v.github.io, ui/, changes/, accounts/, account/…),
+   chat — чат (AI-Human-Messenger/); пусто — любые файлы. */
+function scopeMatch(scope) {
+  if (!scope) return function () { return true; };
+  if (scope.indexOf('app:') === 0) {
+    var pre = 'mini-apps/apps/' + scope.slice(4) + '/';
+    return function (f) { return String(f.p || '').indexOf(pre) === 0; };
+  }
+  if (scope === 'chat') return function (f) { return String(f.p || '').indexOf('AI-Human-Messenger/') === 0; };
+  var bare = /^(index\.html|404\.html|site\.json|status\.json|theme\.js|strings\.tsv|manifest\.json|favicon\.[a-z]+|apple-touch-icon\.png|icon-\d+.*\.png|\.nojekyll)$/;
+  var siteDir = /^(ui|changes|accounts|account)\//;
+  return function (f) {
+    var p = String(f.p || '');
+    if (p.indexOf('peregudov-d-v.github.io/') === 0) return true;
+    return bare.test(p) || siteDir.test(p);
+  };
+}
+
+/* последнее событие под-сайта: EVENTS идут от старых к новым */
+function latestFor(scope) {
+  var match = scopeMatch(scope), i, k, ev, fs;
+  for (i = EVENTS.length - 1; i >= 0; i--) {
+    ev = EVENTS[i]; fs = ev.files || [];
+    for (k = 0; k < fs.length; k++) if (match(fs[k])) return ev;
+  }
+  return null;
+}
+
+/* адрес с решёткой сразу открывает событие:
+   #latest — последнее изменение вообще, #latest:site — главной, #latest:app:<id> — мини-приложения,
+   #latest:chat — чата (так ведёт ссылка «Изменения» из подвала); #<id> — событие по имени */
 function fromHash() {
   var h = String(location.hash || '').replace(/^#/, '');
   try { h = decodeURIComponent(h); } catch (e) {}
   if (!h) return;
-  var ev = (h === 'latest' || h === 'last') ? EVENTS[EVENTS.length - 1] : BYID[h];
+  var ev = null;
+  if (h === 'latest' || h === 'last') ev = EVENTS[EVENTS.length - 1];
+  else if (h.indexOf('latest:') === 0) {
+    ev = latestFor(h.slice(7));
+    if (!ev) ev = EVENTS[EVENTS.length - 1];   // под-сайт незнаком или событий в нём ещё нет
+  } else ev = BYID[h] || null;
   if (!ev || EVENTS.indexOf(ev) < 0 || EVSEL === ev.id) return;
   pickDate(ev.id);
   var det = $('det');
