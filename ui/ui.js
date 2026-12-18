@@ -17,7 +17,8 @@
  *     data-i18n-aria, в коде — t('ключ', 'English fallback'); если таблица не загрузилась,
  *     виден английский текст из файла страницы, а не ключи;
  *   * шапка: логотип-ссылка на главную, значки темы и языка, имя вошедшего (или «Войти»);
- *   * подвал: GitHub, вход или аккаунт, авторство — один на весь сайт;
+ *   * подвал: GitHub, изменения (сразу на последнее), вход или аккаунт, авторство,
+ *     версия сайта и время последнего изменения (из /site.json) — один на весь сайт;
  *   * выбор хранится в localStorage (ui.theme, ui.lang) и на сервере (data\users\<id>\prefs.json,
  *     маршруты GET|POST /__prefs) — серверные значения главнее кеша.
  *
@@ -82,6 +83,8 @@ var NO_ACC = cfg('data-account') === '0';
 var NO_FOOT = cfg('data-foot') === '0';
 var GITHUB = cfg('data-github') || 'https://github.com/Peregudov-D-V';
 var CHANGES = cfg('data-changes-href') || '/changes/';
+// версия и время последнего изменения сайта: /site.json рядом с корнем (его пишет publish_home.ps1)
+var SITE_JSON = cfg('data-version-href') || (BASE.replace(/ui\/$/, '') + 'site.json');
 
 var THEMES = ['dark', 'light', 'auto'];
 var KTH = 'ui.theme', KLG = 'ui.lang';
@@ -97,6 +100,8 @@ var tbl = { langs: [], col: {}, rows: 0, ready: false, failed: false };
 var appliedLang = '';
 var online = null;            // null — неизвестно, true — сервер отвечает, false — нет
 var extras = [];              // свои элементы страниц (UI.add)
+var siteVer = null;           // { version:'1.0.1', updated: <мс> } — из /site.json
+var siteVerAsked = false;     // спрашивали один раз за загрузку страницы
 
 /* ---------- мелочи ---------- */
 function ls(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -435,22 +440,61 @@ function mountBars() {
   mountFeet();
 }
 
-/* ---------- подвал сайта: GitHub · вход/аккаунт · авторство ----------
+/* ---------- подвал сайта: GitHub · изменения · вход/аккаунт · авторство · версия ----------
  * Один подвал на весь сайт: страница ставит только место —
  *     <div data-ui="foot"></div>
  * Содержимое собирается здесь, надписи — из таблицы шаблона (ui.*).
  * data-account="0" (на теге <script> или на самом месте) убирает строку входа:
- * на страницах входа и настроек она не нужна — там человек и так у формы. */
-function homeName() {
-  return String(HOME || '').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+ * на страницах входа и настроек она не нужна — там человек и так у формы.
+ * В подписи — версия сайта и время последнего изменения: их берём из /site.json,
+ * который publish_home.ps1 обновляет при каждой публикации (version +1, updated — время).
+ * Ссылка «Изменения» ведёт сразу на последнее событие журнала: /changes/#latest. */
+
+/* время изменения словами языка страницы: «19.12.2026 01:50» */
+function fmtWhen(ms) {
+  if (!ms) return '';
+  try {
+    var s = new Date(ms).toLocaleString(langNow(), {
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+    });
+    return String(s).replace(/,\s*/, ' ');
+  } catch (e) { return ''; }
 }
 
-/* адрес для подписи ссылки: «peregudov-d-v.github.io/accounts» */
-function shortAddr(href) {
-  var s = String(href || '');
-  if (/^https?:/i.test(s)) return s.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
-  if (s.charAt(0) !== '/') s = '/' + s;
-  return (homeName() + s).replace(/\/+$/, '');
+function loadSiteVer() {
+  if (siteVerAsked || NO_FOOT || !window.fetch) return;
+  siteVerAsked = true;
+  fetch(SITE_JSON, { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (!j || typeof j !== 'object') return;
+      var v = String(j.version || '').replace(/^\s+|\s+$/g, '');
+      var u = Date.parse(j.updated || '') || 0;
+      if (!v && !u) return;
+      siteVer = { version: v, updated: u };
+      mountFeet();   // перерисовать подвал уже с версией
+    })
+    .catch(function () {});
+}
+
+/* «· v1.0.1 · 19.12.2026 01:50» в строке авторства; пока /site.json не прочитан — ничего */
+function footVer() {
+  if (!siteVer || (!siteVer.version && !siteVer.updated)) return null;
+  var when = fmtWhen(siteVer.updated);
+  var text = [], words = [];
+  if (siteVer.version) {
+    text.push('v' + siteVer.version);
+    words.push(t('ui.foot.ver', 'Version') + ' ' + siteVer.version);
+  }
+  if (when) {
+    text.push(when);
+    words.push(t('ui.foot.upd', 'Updated') + ' ' + when);
+  }
+  var s = el('span', 'uf-ver');
+  s.setAttribute('data-ub', 'version');
+  s.textContent = ' \u00B7 ' + text.join(' \u00B7 ');
+  s.title = words.join(' \u00B7 ');
+  return s;
 }
 
 function footGh() {
@@ -462,12 +506,12 @@ function footGh() {
   return a;
 }
 
-/* журнал изменений — общая страница сайта */
+/* журнал изменений — общая страница сайта; ссылка сразу открывает последнее событие */
 function footChg() {
   var a = el('a', 'uf-a', t('ui.changes', 'Changes'));
-  a.href = CHANGES;
+  a.href = String(CHANGES || '/changes/').replace(/#.*$/, '') + '#latest';
   a.setAttribute('data-ub', 'changes');
-  a.title = t('ui.changes', 'Changes');
+  a.title = t('ui.changes.last', 'Changes: open the latest one');
   return a;
 }
 
@@ -482,7 +526,7 @@ function footAcc() {
     a.title = t('ui.account', 'Account');
   } else {
     a.href = SIGNP;
-    a.textContent = t('ui.signin', 'Sign in') + ': ' + shortAddr(SIGNP);
+    a.textContent = t('ui.foot.signin', 'Sign in to your account');
     a.title = t('ui.signin', 'Sign in');
   }
   return a;
@@ -503,18 +547,22 @@ function renderFoot(box) {
   }
   box.appendChild(row);
   var c = el('div', 'uf-copy');
-  c.textContent = '\u00A9 ' + new Date().getFullYear() + ' ' + t('ui.foot.copy', 'Dmitry Peregudov');
+  c.appendChild(document.createTextNode('\u00A9 ' + new Date().getFullYear() + ' ' + t('ui.foot.copy', 'Dmitry Peregudov')));
+  var vn = footVer();
+  if (vn) c.appendChild(vn);
   box.appendChild(c);
   box.setAttribute('data-ui-done', '1');
 }
 
 function mountFeet() {
   if (NO_FOOT) return;
-  var boxes = document.querySelectorAll(FSEL), i;
+  var boxes = document.querySelectorAll(FSEL), i, shown = false;
   for (i = 0; i < boxes.length; i++) {
     if (boxes[i].getAttribute('data-foot') === '0') { boxes[i].innerHTML = ''; continue; }
     renderFoot(boxes[i]);
+    shown = true;
   }
+  if (shown) loadSiteVer();   // версию спрашиваем один раз за загрузку страницы
 }
 
 /* обновление значений без пересборки: значок темы и выбранный язык */
