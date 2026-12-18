@@ -455,17 +455,19 @@ function mountBars() {
  *   остальные страницы      — /site.json (его publish_home.ps1 обновляет при каждой
  *                             публикации: version +1, updated — время с поясом).
  * Свой файл — data-version-href="…" на теге <script>.
- * Ссылка «Изменения» ведёт сразу на последнее событие журнала: /changes/#latest. */
+ * Ссылка «Изменения» ведёт на последнее изменение ЭТОГО под-сайта в журнале:
+ * /changes/#latest:site (главная), /changes/#latest:app:<id> (мини-приложение). */
 
-/* чей под-сайт: мини-приложение (его app.json) или главная (/site.json) */
+/* чей под-сайт: мини-приложение (его app.json) или главная (/site.json);
+   id — имя приложения — нужно ещё и ссылке «Изменения» (события этого под-сайта) */
 function verSource() {
   var manual = cfg('data-version-href');
-  if (manual) return { url: manual, kind: 'file' };
+  if (manual) return { url: manual, kind: 'file', id: '' };
   var p = '';
   try { p = String(location.pathname || ''); } catch (e) {}
-  var m = /^(.*\/mini-apps\/apps\/[A-Za-z0-9_-]+\/)/.exec(p);
-  if (m) return { url: m[1] + 'app.json', kind: 'app' };
-  return { url: SITE_JSON, kind: 'site' };
+  var m = /^(.*\/mini-apps\/apps\/([A-Za-z0-9_-]+)\/)/.exec(p);
+  if (m) return { url: m[1] + 'app.json', kind: 'app', id: m[2] };
+  return { url: SITE_JSON, kind: 'site', id: '' };
 }
 
 /* время изменения словами языка страницы: «19.12.2026 01:50»; у приложений в паспорте
@@ -556,12 +558,16 @@ function footGh() {
   return a;
 }
 
-/* журнал изменений — общая страница сайта; ссылка сразу открывает последнее событие */
+/* журнал изменений — общая страница сайта; ссылка сразу открывает последнее изменение
+   ЭТОГО под-сайта: мини-приложение — события его папки (latest:app:<id>), главная — её
+   (latest:site); сам журнал понимает эти метки в решётке адреса */
 function footChg() {
   var a = el('a', 'uf-a', t('ui.changes', 'Changes'));
-  a.href = String(CHANGES || '/changes/').replace(/#.*$/, '') + '#latest';
+  var src = verSource();
+  var h = src.kind === 'app' ? ('latest:app:' + src.id) : (src.kind === 'site' ? 'latest:site' : 'latest');
+  a.href = String(CHANGES || '/changes/').replace(/#.*$/, '') + '#' + h;
   a.setAttribute('data-ub', 'changes');
-  a.title = t('ui.changes.last', 'Changes: open the latest one');
+  a.title = t('ui.changes.last', 'Changes: open the latest change of this site');
   return a;
 }
 
