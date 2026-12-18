@@ -279,6 +279,7 @@ function init(src) {
     (ev.depends || []).forEach(function (id) { if (REV[id] && REV[id].indexOf(ev) < 0) REV[id].push(ev); });
   });
   rebuild();
+  fromHash();
 }
 
 /* вес: all — все, big — важные и очень важные, core — только очень важные */
@@ -344,6 +345,20 @@ function pickCell(p, id) {
   if (det.scrollIntoView) det.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 function resetPick() { MODE = ''; FILE = ''; EVSEL = ''; CELL = ''; draw(); }
+
+/* адрес с решёткой сразу открывает событие: #latest — последнее изменение
+   (так ведёт ссылка «Изменения» из подвала), #<id> — событие по имени */
+function fromHash() {
+  var h = String(location.hash || '').replace(/^#/, '');
+  try { h = decodeURIComponent(h); } catch (e) {}
+  if (!h) return;
+  var ev = (h === 'latest' || h === 'last') ? EVENTS[EVENTS.length - 1] : BYID[h];
+  if (!ev || EVENTS.indexOf(ev) < 0 || EVSEL === ev.id) return;
+  pickDate(ev.id);
+  var det = $('det');
+  if (det && det.scrollIntoView) setTimeout(function () { det.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+}
+window.addEventListener('hashchange', function () { if (DATA) fromHash(); });
 
 /* что показать: столбцы-даты и строки-файлы */
 function scope() {
