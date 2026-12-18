@@ -9,7 +9,7 @@ ui.theme.auto	System	Как в системе
 ui.lang	Language	Язык
 ui.foot.copy	Dmitry Peregudov	Перегудов Дмитрий
 ui.changes	Changes	Изменения
-ui.changes.last	Changes: open the latest one	Изменения: открыть последнее
+ui.changes.last	Changes: open the latest change of this site	Изменения: открыть последнее изменение этого сайта
 ui.foot.signin	Sign in to your account	Войти в аккаунт
 ui.foot.ver	Version	Версия
 ui.foot.upd	Updated	Обновлён
