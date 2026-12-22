@@ -5,6 +5,21 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-fx-unlimited-tumble-pull",
+   "date": "2026-12-23",
+   "area": "home",
+   "w": "big",
+   "title": "Background particles: active regions no longer capped, tumbling ash/coal shards, inverse-square pull with near-home friction, scroll side kick, blast hits loose shards",
+   "titleRu": "Частицы фона: активные участки без лимита, переворачивающиеся серые/угольные обломки, притяжение ∼1/d² с трением у дома, боковой толчок от скролла, взрыв бьёт по свободным чешуйкам",
+   "note": "The active-tile slot pool now grows by itself: when a press needs more slots the capacity doubles (64→128→256…) and the existing particle states are copied into the new buffers by a GPU pass (P_COPY); physics, status and draw passes only cover rows up to the last used slot. Flying shards tumble: the shading mixes a grey ash face and a black coal face by the spin angle, so in flight they turn from grey to black and back; spin is faster. Returning shards are now pulled by an attraction law (acceleration = pull / d², stronger the closer to home) instead of a constant linear spring, with sharp friction near home (smoothstep friction, so a shard cannot stay in orbit) and a speed cap. Vertical scrolling pushes flying shards as before and also adds a random sideways impulse proportional to the scroll delta. A blast now affects loose shards too: flying ones get pushed, landed and returning ones are knocked off again (state back to flying with radial and up impulses). Debug panel gained Attraction and Friction fields.",
+   "noteRu": "Пул слотов активных участков теперь растёт сам: если нажатию не хватает слотов, ёмкость удваивается (64→128→256…) и состояния частиц переносятся в новые буферы проходом на видеокарте (P_COPY); физика, status и отрисовка идут только по строки до последнего занятого слота. Летящие обломки переворачиваются: заливка смешивает серую зольную грань и чёрную угольную по углу вращения, поэтому в полёте они поворачиваются то серой, то чёрной стороной; вращение быстрее. Возвращающиеся чешуйки притягиваются по формуле притяжения (ускорение = pull / d², чем ближе, тем сильнее) вместо постоянной линейной пружины, с резким трением у дома (smoothstep-трение, чтобы частица не ушла на орбиту) и ограничением скорости. Вертикальный скролл по-прежнему толкает летящие чешуйки и добавляет случайный боковой импульс, пропорциональный дельте прокрутки. Взрыв теперь действует и на свободные чешуйки: летящие подталкивает, лежащие и возвращающиеся снова срывает с места (состояние обратно в полёт с радиальным и вертикальным импульсами). В отладке добавились поля Притяжение и Трение.",
+   "depends": ["home-fx-tile-regions"],
+   "files": [
+    { "p": "index.html", "k": "edit", "n": "dynamic slot capacity with P_COPY, ash/coal tumble shading, inverse-square attraction and near-home friction, scroll side impulse, blast impulses for loose shards, new debug fields", "nRu": "динамическая ёмкость слотов с P_COPY, переворот серая/угольная грань, притяжение 1/d² и трение у дома, боковой импульс от скролла, импульс взрыва для свободных чешуек, новые поля отладки" },
+    { "p": "strings.tsv", "k": "edit", "n": "labels: home.debug.pull, home.debug.fric", "nRu": "надписи: home.debug.pull, home.debug.fric" }
+   ]
+  },
+  {
    "id": "home-fx-tile-regions",
    "date": "2026-12-23",
    "area": "home",
