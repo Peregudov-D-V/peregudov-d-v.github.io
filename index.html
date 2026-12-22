@@ -129,8 +129,18 @@ a{color:var(--lnk)}
   background:var(--tile);border:1px solid var(--line2);box-shadow:0 8px 24px rgba(0,0,0,.22);
   font-size:13px;color:var(--tx2)}
 .dbglist[hidden]{display:none}
-.dbglist .row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:3px 0}
+.dbglist .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:3px 0}
 .dbglist b{color:var(--tx);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dbglist label{color:inherit;cursor:pointer}
+.dbglist .dbgnum{width:66px;padding:2px 6px;border-radius:6px;border:1px solid var(--line2);background:var(--area);
+  color:var(--tx);font:inherit;font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}
+.dbglist .dbgnum:focus{outline:none;border-color:var(--acc)}
+.dbglist .dbgtwo{display:flex;align-items:center;gap:4px}
+.dbglist .dbgtwo .dbgnum{width:50px}
+.dbglist .dbgsep{height:1px;background:var(--line);margin:7px 0 5px}
+.dbglist .dbgreset{width:100%;margin-top:7px;padding:5px 8px;border-radius:8px;border:1px solid var(--line2);
+  background:var(--ghost);color:var(--ghostTx);font:inherit;font-size:12.5px;cursor:pointer}
+.dbglist .dbgreset:hover{background:var(--ghost2)}
 @media (max-width:560px){.top{flex-wrap:wrap}.top .l{flex:1 1 100%}.who{width:100%;justify-content:flex-start}}
 </style>
 </head>
@@ -204,6 +214,16 @@ a{color:var(--lnk)}
 <div class="dbglist" id="dbglist" hidden>
   <div class="row"><span data-i18n="home.debug.engine">Engine</span><b id="dbgfpsE">—</b></div>
   <div class="row"><span data-i18n="home.debug.bg">Background</span><b id="dbgfpsB">—</b></div>
+  <div class="dbgsep"></div>
+  <div class="row"><label for="fxR" data-i18n="home.debug.radius">Radius</label><input class="dbgnum" id="fxR" type="number" step="1" min="5" max="600"></div>
+  <div class="row"><label for="fxDmg" data-i18n="home.debug.damage">Damage</label><input class="dbgnum" id="fxDmg" type="number" step="0.05" min="0"></div>
+  <div class="row"><span data-i18n="home.debug.hp">Resistance</span><span class="dbgtwo"><input class="dbgnum" id="fxHpMin" type="number" step="0.05" min="0" aria-label="Resistance min"><b>–</b><input class="dbgnum" id="fxHpMax" type="number" step="0.05" min="0" aria-label="Resistance max"></span></div>
+  <div class="row"><label for="fxRegen" data-i18n="home.debug.regen">Healing</label><input class="dbgnum" id="fxRegen" type="number" step="0.02" min="0"></div>
+  <div class="row"><label for="fxFlyK" data-i18n="home.debug.speed">Speed</label><input class="dbgnum" id="fxFlyK" type="number" step="10" min="0"></div>
+  <div class="row"><label for="fxLiftK" data-i18n="home.debug.lift">Lift</label><input class="dbgnum" id="fxLiftK" type="number" step="10" min="0"></div>
+  <div class="row"><label for="fxGrav" data-i18n="home.debug.gravity">Gravity</label><input class="dbgnum" id="fxGrav" type="number" step="50" min="0"></div>
+  <div class="row"><label for="fxCore" data-i18n="home.debug.core">Core</label><input class="dbgnum" id="fxCore" type="number" step="0.05" min="0" max="1"></div>
+  <button class="dbgreset" id="fxreset" type="button" data-i18n="home.debug.reset">Defaults</button>
 </div>
 
 <script>
@@ -356,6 +376,7 @@ a{color:var(--lnk)}
     dbgBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open) {
       dbgUpdate();
+      fxFill();
       if (!dbgTimer) dbgTimer = setInterval(dbgUpdate, 500);
     } else if (dbgTimer) {
       clearInterval(dbgTimer);
@@ -363,6 +384,40 @@ a{color:var(--lnk)}
     }
   }
   if (dbgBtn && dbgList) dbgBtn.addEventListener('click', dbgToggle);
+
+  // поля отладки взрыва: пишут в PageFx.params (объект из скрипта фона),
+  // кнопка «по умолчанию» возвращает значения PageFx.defaults
+  var fxFields = [['fxR', 'burstR'], ['fxDmg', 'dmg'], ['fxHpMin', 'hpMin'], ['fxHpMax', 'hpMax'],
+    ['fxRegen', 'regen'], ['fxFlyK', 'flyK'], ['fxLiftK', 'liftK'], ['fxGrav', 'grav'], ['fxCore', 'core']];
+  function fxParams() { try { return window.PageFx && window.PageFx.params; } catch (e) { return null; } }
+  function fxFill() {
+    var p = fxParams(); if (!p) return;
+    for (var i = 0; i < fxFields.length; i++) {
+      var el = $(fxFields[i][0]); if (!el || document.activeElement === el) continue;
+      var v = +p[fxFields[i][1]];
+      if (isFinite(v)) el.value = +v.toFixed(3);
+    }
+  }
+  (function fxBind() {
+    for (var i = 0; i < fxFields.length; i++) (function (id, key) {
+      var el = $(id); if (!el) return;
+      el.addEventListener('input', function () {
+        var p = fxParams(); if (!p) return;
+        var v = parseFloat(el.value);
+        if (isFinite(v)) p[key] = v;
+      });
+      el.addEventListener('change', function () {
+        var p = fxParams(); if (!p) return;
+        if (!isFinite(parseFloat(el.value))) el.value = +(+p[key]).toFixed(3);
+      });
+    })(fxFields[i][0], fxFields[i][1]);
+  })();
+  var fxResetBtn = $('fxreset');
+  if (fxResetBtn) fxResetBtn.addEventListener('click', function () {
+    var p = fxParams(), d = window.PageFx && window.PageFx.defaults; if (!p || !d) return;
+    for (var k in d) if (Object.prototype.hasOwnProperty.call(d, k)) p[k] = d[k];
+    fxFill();
+  });
 
   // ---------- адрес сервера: status.json в этом же репозитории ----------
   var REPO = 'Peregudov-D-V/peregudov-d-v.github.io';
@@ -555,6 +610,22 @@ a{color:var(--lnk)}
   // место, состояние) живёт на видеокарте в float-текстурах, физику считает шейдер —
   // поэтому частиц тысячи.
   var PageFx = window.PageFx = { fps: 0, particles: 0 };
+  // Параметры взрыва (их можно крутить из отладки в углу; «по умолчанию» — FX_DEFAULTS)
+  var FX_DEFAULTS = {
+    burstR: 44,     // радиус точки, CSS px
+    dmg: 1.35,      // урон в центре (по здоровью чешуйки)
+    hpMin: 0.2,     // минимальный запас прочности чешуйки
+    hpMax: 1.1,     // максимальный запас прочности
+    regen: 0.16,    // заживление, ед. здоровья в секунду
+    flyK: 520,      // скорость от избытка урона
+    liftK: 250,     // подъём от избытка урона
+    grav: 1350,     // гравитация, px/с²
+    core: 0.30      // доля радиуса, где отрыв гарантирован (ядро)
+  };
+  var FX = {};
+  for (var fxk in FX_DEFAULTS) if (Object.prototype.hasOwnProperty.call(FX_DEFAULTS, fxk)) FX[fxk] = FX_DEFAULTS[fxk];
+  PageFx.params = FX;
+  PageFx.defaults = FX_DEFAULTS;
   var cv = document.getElementById('pagefx');
   if (!cv || !cv.getContext) return;
 
@@ -795,6 +866,14 @@ uniform float uScroll;     // прокрутка, CSS px
 uniform float uPress;      // 1 — идёт удар от нажатия (один кадр)
 uniform float uPPow;       // сила нажатия
 uniform float uPulseR;     // радиус точки, CSS px
+uniform float uDmg;        // урон в центре
+uniform float uHpMin;      // диапазон прочности чешуек
+uniform float uHpMax;
+uniform float uRegen;      // заживление, ед./с
+uniform float uFlyK;       // скорость от избытка урона
+uniform float uLiftK;      // подъём от избытка урона
+uniform float uGrav;       // гравитация
+uniform float uCore;       // доля радиуса гарантированного отрыва
 uniform vec2 uPulse;       // точка нажатия, CSS px
 layout(location=0) out vec4 oP;
 layout(location=1) out vec4 oV;
@@ -813,32 +892,34 @@ void main(){
   float seed = H.z;
   vec2 home = vec2(H.x, H.y - uScroll);       // родное место на поверхности (едет с страницей)
   float dt = min(uDt, 0.05);
-  const float G = 1350.0;
+  float G = uGrav;
 
   if (st < 0.5) {
     // Прилипла. z здесь хранит здоровье (0..hpMax), а не высоту.
     // У каждой чешуйки свой запас прочности: у центра удар сносит все, дальше — только слабые,
     // поэтому край взрыва рваный, а не ровный круг.
     px = home.x; py = home.y; vx = 0.0; vy = 0.0; vz = 0.0; ang = 0.0;
-    float hpMax = 0.2 + 0.9 * fract(seed * 23.7);
+    float hpMax = uHpMin + (uHpMax - uHpMin) * fract(seed * 23.7);
     float hp = clamp(z, 0.0, hpMax);
-    hp = min(hpMax, hp + 0.16 * dt);                 // заживление со временем
+    hp = min(hpMax, hp + uRegen * dt);               // заживление со временем
     if (uPress > 0.5 && maskAt(home) < 0.35) {
       vec2 d = home - uPulse;
       float dist = length(d);
       if (dist < uPulseR) {
         float f = clamp(1.0 - dist / uPulseR, 0.0, 1.0);   // давление: 1 в точке → 0 на радиусе
-        float dmg = f * 1.35 * uPPow;                      // урон по здоровью
+        float dmg = f * uDmg * uPPow;                      // урон по здоровью
+        // ядро взрыва: в центре чешуйка отрывается гарантированно, какой бы прочной ни была
+        if (dist < uPulseR * uCore) dmg = max(dmg, hpMax + 0.6 * uPPow);
         hp -= dmg;
         if (hp <= 0.0) {
           // критический урон: избыток урона превращается в силу отлёта
-          float ex = -hp;
+          float ex = clamp(-hp, 0.0, 1.6);
           vec2 dir = dist > 0.001 ? d / dist : vec2(1.0, 0.0);
           vec2 tn = vec2(-dir.y, dir.x) * (fract(seed * 7.3) * 2.0 - 1.0);
-          float sp = 25.0 + 520.0 * ex * (0.65 + fract(seed * 5.1) * 0.70);
+          float sp = 25.0 + uFlyK * ex * (0.65 + fract(seed * 5.1) * 0.70);
           vx = dir.x * sp + tn.x * 40.0 * f;
           vy = dir.y * sp + tn.y * 40.0 * f;
-          vz = 15.0 + 250.0 * ex * (0.60 + fract(seed * 3.9) * 0.70);
+          vz = 15.0 + uLiftK * ex * (0.60 + fract(seed * 3.9) * 0.70);
           ang = seed * 6.2831853;
           z = 0.0;
           st = 1.0;
@@ -1099,7 +1180,7 @@ void main(){
 
     var P_PCB = mkProg(VS_FULL, FS_PCB, ['uRes', 'uTime', 'uScroll']);
     var P_SCENE = mkProg(VS_FULL, FS_SCENE, ['uMask', 'uHole', 'uPCB', 'uRes', 'uTime', 'uScroll']);
-    var P_PHYS = mkProg(VS_FULL, FS_PHYS, ['uP', 'uV', 'uH', 'uMask', 'uRes', 'uDt', 'uTime', 'uScroll', 'uPress', 'uPPow', 'uPulse', 'uPulseR'], ['oP', 'oV']);
+    var P_PHYS = mkProg(VS_FULL, FS_PHYS, ['uP', 'uV', 'uH', 'uMask', 'uRes', 'uDt', 'uTime', 'uScroll', 'uPress', 'uPPow', 'uPulse', 'uPulseR', 'uDmg', 'uHpMin', 'uHpMax', 'uRegen', 'uFlyK', 'uLiftK', 'uGrav', 'uCore'], ['oP', 'oV']);
     var P_PART = mkProg(VS_PART, FS_PART, ['uP', 'uV', 'uH', 'uMask', 'uRes', 'uTexSize']);
     var P_HOLE = mkProg(VS_HOLE, FS_HOLE, ['uP', 'uH', 'uMask', 'uRes', 'uScroll', 'uTexSize']);
     var P_BRT = mkProg(VS_FULL, FS_BRT, ['uTex', 'uPx']);
@@ -1308,7 +1389,7 @@ void main(){
     // Сетка PW×PH — по пикселю на частицу, каждый пиксель хранит состояние.
     // P: (x, y, z, состояние) — экранные px; V: (vx, vy, vz, угол); H: (дом.x, дом.y, seed, размер).
     // Дом хранится в координатах страницы (плывёт с прокруткой), полёт — в экранных.
-    var PW = 128, PH = 128, NP = PW * PH;
+    var PW = 256, PH = 256, NP = PW * PH;   // 65536 чешуек: примерно одна на клетку 5 px
     var partOn = false, partNeedInit = true, partInitAt = 0, worldHUsed = 0, lVW = 0, lVH = 0;
     var pPair = [null, null], pCur = 0, pHome = null;
     var extF = gl.getExtension('EXT_color_buffer_float');
@@ -1350,6 +1431,18 @@ void main(){
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, PW, PH, 0, gl.RGBA, gl.FLOAT, data);
       gl.bindTexture(gl.TEXTURE_2D, null);
     }
+    var homeData = null;   // копия H на случай отладки
+    // отладка: прочитать состояние частиц (P) из видеокарты — для проверок в песочнице
+    PageFx.readState = function () {
+      if (!partOn || !pPair[pCur] || worldHUsed <= 0) return null;
+      var buf = new Float32Array(NP * 4);
+      var src = pPair[pCur];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, src.fbo);
+      gl.readBuffer(gl.COLOR_ATTACHMENT0);
+      gl.readPixels(0, 0, PW, PH, gl.RGBA, gl.FLOAT, buf);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { p: buf, h: homeData, n: NP, w: PW, hh: PH };
+    };
     function particlesInit() {
       if (!partOn) return;
       var vw = Math.max(2, document.documentElement.clientWidth || window.innerWidth || 2);
@@ -1363,10 +1456,11 @@ void main(){
         var sd = Math.random();
         Hd[i * 4] = hx; Hd[i * 4 + 1] = hy; Hd[i * 4 + 2] = sd; Hd[i * 4 + 3] = sz;
         Pd[i * 4] = hx; Pd[i * 4 + 1] = hy;
-        // изначально здоровье полное, у каждой своё: 0.2..1.1 (та же формула, что в шейдере)
+        // изначально здоровье полное, у каждой своё (та же формула, что в шейдере)
         var fr = sd * 23.7 - Math.floor(sd * 23.7);
-        Pd[i * 4 + 2] = 0.2 + 0.9 * fr;
+        Pd[i * 4 + 2] = FX.hpMin + (FX.hpMax - FX.hpMin) * fr;
       }
+      homeData = Hd;
       uploadFloat(pHome, Hd);
       uploadFloat(pPair[0].p, Pd); uploadFloat(pPair[0].v, Vd);
       uploadFloat(pPair[1].p, Pd); uploadFloat(pPair[1].v, Vd);
@@ -1440,7 +1534,7 @@ void main(){
 
       var pOn = 0;
       if (press.frames > 0) { pOn = 1; press.frames--; }
-      var pR = Math.max(12, 44 * press.pow);   // радиус точки поменьше, CSS px
+      var pR = Math.max(6, FX.burstR * press.pow);   // радиус точки, CSS px (меняется в отладке)
 
       // маска — здесь же, перед отрисовкой: не отстаёт от прокрутки
       maskSync(scrollPx);
@@ -1463,6 +1557,14 @@ void main(){
         gl.uniform1f(P_PHYS.u.uPress, pOn);
         gl.uniform1f(P_PHYS.u.uPPow, press.pow);
         gl.uniform1f(P_PHYS.u.uPulseR, pR);
+        gl.uniform1f(P_PHYS.u.uDmg, FX.dmg);
+        gl.uniform1f(P_PHYS.u.uHpMin, FX.hpMin);
+        gl.uniform1f(P_PHYS.u.uHpMax, FX.hpMax);
+        gl.uniform1f(P_PHYS.u.uRegen, FX.regen);
+        gl.uniform1f(P_PHYS.u.uFlyK, FX.flyK);
+        gl.uniform1f(P_PHYS.u.uLiftK, FX.liftK);
+        gl.uniform1f(P_PHYS.u.uGrav, FX.grav);
+        gl.uniform1f(P_PHYS.u.uCore, FX.core);
         gl.uniform2f(P_PHYS.u.uPulse, press.x, press.y);
         full();
         pCur = 1 - pCur;
