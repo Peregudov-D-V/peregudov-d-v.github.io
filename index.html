@@ -792,7 +792,8 @@ uniform vec2 uRes;         // экран, CSS px
 uniform float uDt;
 uniform float uTime;
 uniform float uScroll;     // прокрутка, CSS px
-uniform float uPress;      // 1 — идёт импульс от нажатия
+uniform float uPress;      // 1 — идёт удар от нажатия (один кадр)
+uniform float uPPow;       // сила нажатия
 uniform float uPulseR;     // радиус точки, CSS px
 uniform vec2 uPulse;       // точка нажатия, CSS px
 layout(location=0) out vec4 oP;
@@ -815,24 +816,36 @@ void main(){
   const float G = 1350.0;
 
   if (st < 0.5) {
-    // лежит на поверхности: импульс получает только при нажатии (событие), не при движении
-    px = home.x; py = home.y; z = 0.0; vx = 0.0; vy = 0.0; vz = 0.0; ang = 0.0;
+    // Прилипла. z здесь хранит здоровье (0..hpMax), а не высоту.
+    // У каждой чешуйки свой запас прочности: у центра удар сносит все, дальше — только слабые,
+    // поэтому край взрыва рваный, а не ровный круг.
+    px = home.x; py = home.y; vx = 0.0; vy = 0.0; vz = 0.0; ang = 0.0;
+    float hpMax = 0.2 + 0.9 * fract(seed * 23.7);
+    float hp = clamp(z, 0.0, hpMax);
+    hp = min(hpMax, hp + 0.16 * dt);                 // заживление со временем
     if (uPress > 0.5 && maskAt(home) < 0.35) {
       vec2 d = home - uPulse;
       float dist = length(d);
       if (dist < uPulseR) {
-        float f = clamp(1.0 - dist / uPulseR, 0.0, 1.0);   // 1 в точке контакта → 0 на радиусе
-        vec2 dir = dist > 0.001 ? d / dist : vec2(1.0, 0.0);
-        vec2 tn = vec2(-dir.y, dir.x) * (fract(seed * 7.3) * 2.0 - 1.0);
-        float g = pow(f, 1.6);                             // мини-взрыв: градиент силы к радиусу
-        float sp = 35.0 + 430.0 * g * (0.75 + fract(seed * 5.1) * 0.55);
-        vx = dir.x * sp + tn.x * 35.0 * f;
-        vy = dir.y * sp + tn.y * 35.0 * f;
-        vz = 25.0 + 250.0 * pow(f, 1.35) * (0.7 + fract(seed * 3.9) * 0.5);
-        ang = seed * 6.2831853;
-        st = 1.0;
+        float f = clamp(1.0 - dist / uPulseR, 0.0, 1.0);   // давление: 1 в точке → 0 на радиусе
+        float dmg = f * 1.35 * uPPow;                      // урон по здоровью
+        hp -= dmg;
+        if (hp <= 0.0) {
+          // критический урон: избыток урона превращается в силу отлёта
+          float ex = -hp;
+          vec2 dir = dist > 0.001 ? d / dist : vec2(1.0, 0.0);
+          vec2 tn = vec2(-dir.y, dir.x) * (fract(seed * 7.3) * 2.0 - 1.0);
+          float sp = 25.0 + 520.0 * ex * (0.65 + fract(seed * 5.1) * 0.70);
+          vx = dir.x * sp + tn.x * 40.0 * f;
+          vy = dir.y * sp + tn.y * 40.0 * f;
+          vz = 15.0 + 250.0 * ex * (0.60 + fract(seed * 3.9) * 0.70);
+          ang = seed * 6.2831853;
+          z = 0.0;
+          st = 1.0;
+        }
       }
     }
+    if (st < 0.5) z = max(hp, 0.0);                  // осталась на месте — запоминаем урон
   } else if (st < 1.5) {
     // в полёте: летит вперёд (вверх) и падает; на экране не следует за прокруткой
     px += vx * dt; py += vy * dt; z += vz * dt; vz -= G * dt;
@@ -873,6 +886,7 @@ void main(){
     z = 0.0;
     if (length(d) < 0.9 && length(vec2(vx, vy)) < 28.0) {
       px = home.x; py = home.y; st = 0.0; vx = 0.0; vy = 0.0; vz = 0.0; ang = 0.0;
+      z = 0.0;   // вернулась с нулевым здоровьем — дальше оно восстанавливается само
     }
   }
   oP = vec4(px, py, z, st);
@@ -936,14 +950,14 @@ void main(){
   float d = max(-sd, 0.0);
   vec2 lp = vLoc * 3.4 + vSeed * 19.0 + vAng * 0.7;
   float blot = fbm3(lp + 2.0);
-  vec3 gr = mix(vec3(0.105, 0.112, 0.120), vec3(0.245, 0.252, 0.262), blot);
-  gr += (fbm4(lp * 5.0 + 1.3) - 0.5) * 0.055;
-  gr += (vnoise(lp * 26.0) - 0.5) * 0.045;
-  gr *= 0.72 + 0.42 * sin(vAng * 1.7 + vSeed * 11.0);
+  // уголь: почти чёрный с серой золой, блик от поворота
+  vec3 gr = mix(vec3(0.018, 0.018, 0.020), vec3(0.072, 0.070, 0.066), blot);
+  gr += (fbm4(lp * 5.0 + 1.3) - 0.5) * 0.032;
+  gr += (vnoise(lp * 26.0) - 0.5) * 0.022;
+  gr *= 0.72 + 0.46 * sin(vAng * 1.7 + vSeed * 11.0);
   float edge = smoothstep(0.16, 0.04, d);
-  gr *= 1.0 - edge * 0.72;
-  gr += vec3(0.07, 0.075, 0.085) * smoothstep(0.24, 0.13, d) * (1.0 - edge) * 0.65;
-  gr += vec3(0.08, 0.90, 0.42) * edge * clamp(1.0 - max(vZ, 0.0) * 0.018, 0.0, 1.0) * 0.30;
+  gr *= 1.0 - edge * 0.55;
+  gr += vec3(0.090, 0.088, 0.084) * smoothstep(0.24, 0.13, d) * (1.0 - edge) * 0.55;
   o = vec4(gr, aa);
 }`;
 
@@ -1085,7 +1099,7 @@ void main(){
 
     var P_PCB = mkProg(VS_FULL, FS_PCB, ['uRes', 'uTime', 'uScroll']);
     var P_SCENE = mkProg(VS_FULL, FS_SCENE, ['uMask', 'uHole', 'uPCB', 'uRes', 'uTime', 'uScroll']);
-    var P_PHYS = mkProg(VS_FULL, FS_PHYS, ['uP', 'uV', 'uH', 'uMask', 'uRes', 'uDt', 'uTime', 'uScroll', 'uPress', 'uPulse', 'uPulseR'], ['oP', 'oV']);
+    var P_PHYS = mkProg(VS_FULL, FS_PHYS, ['uP', 'uV', 'uH', 'uMask', 'uRes', 'uDt', 'uTime', 'uScroll', 'uPress', 'uPPow', 'uPulse', 'uPulseR'], ['oP', 'oV']);
     var P_PART = mkProg(VS_PART, FS_PART, ['uP', 'uV', 'uH', 'uMask', 'uRes', 'uTexSize']);
     var P_HOLE = mkProg(VS_HOLE, FS_HOLE, ['uP', 'uH', 'uMask', 'uRes', 'uScroll', 'uTexSize']);
     var P_BRT = mkProg(VS_FULL, FS_BRT, ['uTex', 'uPx']);
@@ -1346,8 +1360,12 @@ void main(){
         var hx = Math.random() * vw;
         var hy = Math.random() * worldH;
         var sz = 1.65 + Math.random() * 0.55;   // радиус 1.65–2.2 px: диаметр не больше 5 px
-        Hd[i * 4] = hx; Hd[i * 4 + 1] = hy; Hd[i * 4 + 2] = Math.random(); Hd[i * 4 + 3] = sz;
+        var sd = Math.random();
+        Hd[i * 4] = hx; Hd[i * 4 + 1] = hy; Hd[i * 4 + 2] = sd; Hd[i * 4 + 3] = sz;
         Pd[i * 4] = hx; Pd[i * 4 + 1] = hy;
+        // изначально здоровье полное, у каждой своё: 0.2..1.1 (та же формула, что в шейдере)
+        var fr = sd * 23.7 - Math.floor(sd * 23.7);
+        Pd[i * 4 + 2] = 0.2 + 0.9 * fr;
       }
       uploadFloat(pHome, Hd);
       uploadFloat(pPair[0].p, Pd); uploadFloat(pPair[0].v, Vd);
@@ -1388,7 +1406,7 @@ void main(){
     function fxPress(x, y, power) {
       press.x = x; press.y = y;
       press.pow = (power === undefined ? 1 : power);
-      press.frames = 2;
+      press.frames = 1;   // удар обрабатывается ровно один кадр физики
     }
     PageFx.press = fxPress;
     window.addEventListener('pointerdown', function (e) { fxPress(e.clientX, e.clientY, 1); }, { passive: true });
@@ -1443,6 +1461,7 @@ void main(){
         gl.uniform1f(P_PHYS.u.uTime, tm);
         gl.uniform1f(P_PHYS.u.uScroll, scrollPx);
         gl.uniform1f(P_PHYS.u.uPress, pOn);
+        gl.uniform1f(P_PHYS.u.uPPow, press.pow);
         gl.uniform1f(P_PHYS.u.uPulseR, pR);
         gl.uniform2f(P_PHYS.u.uPulse, press.x, press.y);
         full();
