@@ -5,6 +5,20 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-fx-tile-regions",
+   "date": "2026-12-23",
+   "area": "home",
+   "w": "big",
+   "title": "Background particles: dense tile regions simulated only where pressed, auto-off at full health, scroll acceleration and a floor for landed shards",
+   "titleRu": "Частицы фона: плотные участки-тайлы, симуляция только там, где нажали, автоотключение по 100% хп, ускорение от скролла и пол для лежащих",
+   "note": "Particle storage was rebuilt around invisible screen regions. The surface is split into procedural 32x32 px tiles, each with 16x16 = 256 shards every 2 px (homes, seed and size are derived from tile and shard numbers, so any density needs no tables). A press activates only the tiles intersecting the invisible circle and puts the hit (world point, radius, damage) into a hit table. The physics pass, hole pass and shard pass run only for active tiles; inactive tile rows exit at once. A status pass (one fragment per slot, read back every 6 frames) checks whether all shards of a tile are attached and healed to 100% health; then the tile is switched off and the simulation for it stops. A press now uses 12-14 tiles and about 500 shards instead of simulating 65 thousand particles every frame. Flying shards get an acceleration from scrolling (scroll velocity drags them along) and a shard lying before it returns now rides the floor: its screen position shifts by the scroll delta like attached particles do.",
+   "noteRu": "Хранение частиц перестроено вокруг невидимых участков экрана. Поверхность разбита на процедурные квадраты 32×32 px, в каждом 16×16 = 256 чешуек с шагом 2 px (дом, seed и размер выводятся из номера участка и номера чешуйки — таблиц на весь экран нет, плотность любая). Нажатие включает только участки, пересекающие невидимый круг, и кладёт удар (мировая точка, радиус, урон) в hit-таблицу. Проход физики, дыр и обломков идёт только по активным участкам; неактивные строки шейдер сразу выпрыгивает. Status-проход (один фрагмент на слот, чтение раз в 6 кадров) проверяет, что все чешуйки участка прилипли и вылечились до 100% здоровья, — тогда участок выключается и симуляция для него останавливается. Нажатие теперь занимает 12–14 участков и около 500 чешуек вместо ежекадровой симуляции 65 тысяч частиц. Летящие обломки получают ускорение от прокрутки (скорость скролла тащит их за собой), а лежащая перед возвратом чешуйка едет вместе с полом: её экранная позиция сдвигается на дельту прокрутки, как у прилипших.",
+   "depends": ["home-fx-blast-core-debug"],
+   "files": [
+    { "p": "index.html", "k": "edit", "n": "procedural tile regions with active slots, hit/status tables, auto-off at 100% HP, scroll acceleration, floor for landed shards", "nRu": "процедурные участки-тайлы с активными слотами, hit/status-таблицы, автоотключение по 100% HP, ускорение от скролла, пол для лежащих" }
+   ]
+  },
+  {
    "id": "home-fx-blast-core-debug",
    "date": "2026-12-23",
    "area": "home",
