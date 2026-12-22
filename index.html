@@ -544,23 +544,23 @@ a{color:var(--lnk)}
 (function () {
   'use strict';
 
-  // ===== фон всей страницы: WebGL2, два слоя и блум =====
-  // Счётчик кадров для отладки в углу: PageFx.fps обновляется раз в полсекунды
-  var PageFx = window.PageFx = { fps: 0 };
-  // Верхний слой — графит, нижний — энергия, которая светится под ним.
-  // Пока мышь двигается, она прожигает графит, а от неё бьют молнии: чем быстрее
-  // движение, тем шире ожог, длиннее и толще молнии. Сорванный графит разлетается
-  // пылью, потом зарастает обратно. Сверху — блум, чтобы светилось по-неоновому.
-  // Холст лежит под содержимым страницы (position:fixed); не поднялось (нет WebGL2,
-  // шейдер не собрался, контекст потерян) — холст прячется, остаётся обычный фон --bg.
+  // ===== фон всей страницы: WebGL2 =====
+  // Нижний слой — зелёный неон печатной платы (дорожки, площадки, бегущие пульсы):
+  // он привязан к странице и прокручивается вместе с ней. Поверх — серый шершавый
+  // графит с мелкой паутиной хаотичных трещин. Мышь действует как точка: чешуйки-
+  // обломки в радиусе получают импульс, отлетают вперёд, падают на поверхность,
+  // лежат, потом оживают и притягиваются назад. Обломок летит плоским куском нашей
+  // сетки трещин и сталкивается с непрозрачными блоками страницы (по маске). В полёте
+  // частица не следует за прокруткой. Состояние всех частиц (позиция, скорость, родное
+  // место, состояние) живёт на видеокарте в float-текстурах, физику считает шейдер —
+  // поэтому частиц тысячи.
+  var PageFx = window.PageFx = { fps: 0, particles: 0 };
   var cv = document.getElementById('pagefx');
   if (!cv || !cv.getContext) return;
 
   function grey() { try { cv.style.display = 'none'; } catch (e) {} }
 
-  // На телефоне фон-шейдер не запускаем: там видеоядро одно и на кадр движка,
-  // и на этот холст, а графит с блумом — семь проходов на каждый пиксель экрана.
-  // Условие — сенсорный ввод с небольшим экраном или мобильный браузер.
+  // На телефоне фон-шейдер не запускаем: там видеоядро одно на кадр движка и на этот холст.
   var phone = false;
   try {
     var coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
@@ -583,7 +583,7 @@ a{color:var(--lnk)}
   var reduced = false;
   try { reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
 
-  // ---------------------------------------------------------------- шейдеры
+  // ---------------------------------------------------------------- общие куски GLSL
   var NOISE = [
     'float hash21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
     'float vnoise(vec2 p){',
@@ -595,8 +595,104 @@ a{color:var(--lnk)}
     'float fbm3(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 3; i++){ s += a * vnoise(p); p = p * 2.03 + vec2(17.1, 9.7); a *= 0.5; } return s; }',
     'float fbm4(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ s += a * vnoise(p); p = p * 2.03 + vec2(17.1, 9.7); a *= 0.5; } return s; }'
   ].join('\n');
+  var COMMON = [
+    'float h11(float x){ return fract(sin(x * 127.1 + 13.7) * 43758.5453); }',
+    'vec2 h22(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }',
+    'float segD(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0); return length(pa - ba * h); }'
+  ].join('\n');
 
-  // полноэкранный треугольник без буфера вершин
+  // паутинная сетка хаотичных трещин: клетки Вороного с искажением, возвращает расстояние до шва
+  var CRACKS = `
+float cracks(vec2 p, out float tone){
+  vec2 w = vec2(fbm3(p * 6.0 + 1.7), fbm3(p * 6.0 + 8.3)) - 0.5;
+  vec2 q = p * 30.0 + w * 2.4;
+  vec2 ip = floor(q), fp = fract(q);
+  float f1 = 9.0, f2 = 9.0; vec2 cid = vec2(0.0);
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = h22(ip + g);
+      vec2 r = g + o - fp;
+      float d = dot(r, r);
+      if (d < f1) { f2 = f1; f1 = d; cid = ip + g; }
+      else if (d < f2) { f2 = d; }
+    }
+  }
+  tone = hash21(cid + 5.3);
+  return sqrt(f2) - sqrt(f1);
+}`;
+
+  // печатная плата: дорожки по шинам строк и столбцов, кольца-площадки, бегущие пульсы
+  var PCB = `
+float pulseAt(float along, float ph, float t){ return pow(0.5 + 0.5 * sin(along * 3.2 - t * 2.6 + ph * 6.2831), 8.0); }
+vec3 pcbLayer(vec2 p, float t){
+  float G = 11.0;
+  vec2 g = p * G;
+  vec2 ic = floor(g);
+  float dT = 9.0, dP = 9.0, pl = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 c = ic + vec2(float(i), float(j));
+      vec2 o = g - c;
+      vec2 ctr = vec2(0.5);
+      float rowBus = step(0.45, hash21(vec2(c.y, 3.7)));
+      float colBus = step(0.45, hash21(vec2(21.3, c.x)));
+      float pRow = mix(0.14, 0.86, rowBus);
+      float pCol = mix(0.14, 0.86, colBus);
+      float eR = step(1.0 - pRow, hash21(vec2(c.x + 1.0, c.y + 0.5)));
+      float eL = step(1.0 - pRow, hash21(vec2(c.x, c.y + 0.5)));
+      float eU = step(1.0 - pCol, hash21(vec2(c.x + 0.5, c.y + 1.0)));
+      float eD = step(1.0 - pCol, hash21(vec2(c.x + 0.5, c.y)));
+      float n = eR + eL + eU + eD;
+      float d;
+      if (eR > 0.5) { d = segD(o, ctr, vec2(1.0, 0.5)); if (d < dT) { dT = d; pl = pulseAt((c.x + o.x) * 0.5, hash21(vec2(c.y + 0.5, 7.7)), t); } }
+      if (eL > 0.5) { d = segD(o, ctr, vec2(0.0, 0.5)); if (d < dT) { dT = d; pl = pulseAt((c.x + 1.0 - o.x) * 0.5, hash21(vec2(c.y + 0.5, 7.7)), t); } }
+      if (eU > 0.5) { d = segD(o, ctr, vec2(0.5, 1.0)); if (d < dT) { dT = d; pl = pulseAt((c.y + o.y) * 0.5, hash21(vec2(21.1, c.x + 0.5)), t); } }
+      if (eD > 0.5) { d = segD(o, ctr, vec2(0.5, 0.0)); if (d < dT) { dT = d; pl = pulseAt((c.y + 1.0 - o.y) * 0.5, hash21(vec2(21.1, c.x + 0.5)), t); } }
+      float rc = length(o - ctr);
+      float ringR = n > 1.5 ? 0.17 : (n > 0.5 ? 0.21 : 0.0);
+      if (ringR < 0.01 && hash21(c + 9.1) > 0.86) ringR = 0.20;
+      if (ringR > 0.01) dP = min(dP, abs(rc - ringR));
+    }
+  }
+  float trace = 1.0 - smoothstep(0.030, 0.075, dT);
+  float glow = exp(-dT * 11.0);
+  float pad = 1.0 - smoothstep(0.018, 0.050, dP);
+  float padGlow = exp(-dP * 12.0);
+  vec3 gMid = vec3(0.030, 0.400, 0.190);
+  vec3 gHot = vec3(0.320, 1.000, 0.600);
+  vec3 col = vec3(0.004, 0.013, 0.010);
+  col += gMid * glow * 0.30;
+  col += gMid * trace * 0.45;
+  col += gHot * trace * (0.22 + 1.05 * pl);
+  col += gHot * pad * (0.35 + 0.65 * pl) + gMid * padGlow * 0.25;
+  col *= 0.90 + 0.10 * sin(t * 1.6 + p.x * 2.0);
+  return col;
+}`;
+
+  // обломок-чешуйка: плоский шестиугольник с неровными рёбрами; возвращает знаковое расстояние
+  var SHARD = `
+float shard(vec2 p, float seed){
+  float inside = 0.0;
+  float ed = 9.0;
+  vec2 v[6];
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    float a = fi * 1.0471976 + (h11(seed * 17.0 + fi * 1.7) - 0.5) * 0.55;
+    float rr = 0.70 + 0.30 * h11(seed * 9.0 + fi * 2.3 + 1.1);
+    v[i] = vec2(cos(a), sin(a)) * rr;
+  }
+  for (int i = 0; i < 6; i++) {
+    vec2 a = v[i], b = v[(i + 1) % 6];
+    if ((a.y > p.y) != (b.y > p.y)) {
+      float t = (p.y - a.y) / (b.y - a.y);
+      if (p.x < a.x + t * (b.x - a.x)) inside = 1.0 - inside;
+    }
+    ed = min(ed, segD(p, a, b));
+  }
+  return inside > 0.5 ? -ed : ed;
+}`;
+
   var VS_FULL = '#version 300 es\n' +
     'out vec2 vUv;\n' +
     'void main(){\n' +
@@ -605,76 +701,73 @@ a{color:var(--lnk)}
     '  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);\n' +
     '}';
 
-  // квады ожогов и молний: aPos — пиксели кадра, aLoc — угол внутри квада, aMeta — (вид, сила)
-  var VS_SPLAT = '#version 300 es\n' +
-    'layout(location=0) in vec2 aPos;\n' +
-    'layout(location=1) in vec2 aLoc;\n' +
-    'layout(location=2) in vec2 aMeta;\n' +
-    'out vec2 vLoc; out vec2 vMeta;\n' +
-    'void main(){ vLoc = aLoc; vMeta = aMeta; gl_Position = vec4(aPos, 0.0, 1.0); }';
-
-  var FS_SPLAT = `#version 300 es
+  // нижний слой: плата (половинное разрешение, потом растягивается)
+  var FS_PCB = `#version 300 es
 precision highp float;
-in vec2 vLoc;
-in vec2 vMeta;
-out vec4 o;
-void main(){
-  float fall, core;
-  if (vMeta.x < 0.5) {
-    float d = length(vLoc);                 // круглый ожог под курсором
-    fall = 1.0 - smoothstep(0.18, 1.0, d);
-    core = 0.0;                             // ожог не светится как молния
-  } else {
-    float d = abs(vLoc.y);                  // отрезок молнии: поперёк — vLoc.y
-    fall = 1.0 - smoothstep(0.25, 1.0, d);
-    core = pow(max(1.0 - d, 0.0), 3.0);
-  }
-  if (fall <= 0.0) discard;
-  o = vec4(fall * vMeta.y, fall * vMeta.y, core * vMeta.y, fall * vMeta.y);
-}`;
-
-  // поле: r — разрушение, g — жар края, b — молния, a — свежесть пыли
-  var FS_UPD = `#version 300 es
-precision highp float;
-uniform sampler2D uPrev;
-uniform sampler2D uSpl;
-uniform float uDt;
-in vec2 vUv;
-out vec4 o;
-void main(){
-  vec4 p = texture(uPrev, vUv);
-  vec4 s = texture(uSpl, vUv);
-  float dmg  = clamp(max(p.r * exp(-uDt * 0.38), s.r), 0.0, 1.0);
-  float heat = max(p.g * exp(-uDt * 2.4), s.g);
-  float bolt = p.b * exp(-uDt * 8.0) + s.b;
-  float fresh = max(p.a * exp(-uDt * 1.5), s.a);
-  o = vec4(dmg, clamp(heat, 0.0, 1.0), clamp(bolt, 0.0, 2.0), clamp(fresh, 0.0, 1.0));
-}`;
-
-  var FS_CMP = `#version 300 es
-precision highp float;
-uniform sampler2D uField;
-uniform sampler2D uMask;
 uniform vec2 uRes;
 uniform float uTime;
 uniform float uScroll;
 in vec2 vUv;
 out vec4 o;
 ${NOISE}
-float dmgAt(vec2 uv){ return texture(uField, clamp(uv, vec2(0.002), vec2(0.998))).r; }
+${COMMON}
+${PCB}
+void main(){
+  float aspect = uRes.x / uRes.y;
+  vec2 pb = vec2(vUv.x * aspect, vUv.y - uScroll * 0.86);
+  o = vec4(pcbLayer(pb, uTime), 1.0);
+}`;
+
+  // сборка кадра: плата снизу, серый графит с трещинами сверху, маска объектов и дыры
+  var FS_SCENE = `#version 300 es
+precision highp float;
+uniform sampler2D uMask;
+uniform sampler2D uHole;
+uniform sampler2D uPCB;
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uScroll;
+in vec2 vUv;
+out vec4 o;
+${NOISE}
+${COMMON}
+${CRACKS}
 void main(){
   vec2 uv = vUv;
   float aspect = uRes.x / uRes.y;
-  vec2 sc = vec2(aspect, 1.0);
-  vec2 ps = uv * sc;                              // экран: по высоте 0..1, по ширине 0..aspect
-  vec2 p = vec2(ps.x, ps.y - uScroll);            // графит привязан к странице: смещение пришло из JavaScript
-  vec2 pe = vec2(ps.x, ps.y - uScroll * 0.82);    // нижний слой (энергия) отстаёт — так видна глубина
+  vec2 ps = vec2(uv.x * aspect, uv.y);
+  vec2 p = vec2(ps.x, ps.y - uScroll);          // графит едет вместе со страницей
 
-  vec4 F = texture(uField, uv);
-  float dmg = F.r, heat = F.g, bolt = F.b, fresh = F.a;
+  vec3 pcb = texture(uPCB, uv).rgb;
 
-  // ---- маска объектов страницы (текст, непрозрачные блоки, края экрана слева и справа)
-  // Белое — содержимое: графит по маске снимается, а по границе загорается венчик.
+  // ---- серый шершавый графит
+  float blot = fbm3(p * 3.1 + 4.0);
+  vec3 gr = mix(vec3(0.095, 0.100, 0.108), vec3(0.225, 0.232, 0.242), blot);
+  gr += (fbm3(p * vec2(2.4, 150.0) + 11.0) - 0.5) * 0.070;
+  gr += (fbm4(p * 22.0 + 2.3) - 0.5) * 0.060;
+  gr += (vnoise(p * 160.0) - 0.5) * 0.045;
+  float hE = 0.012;
+  float h0 = fbm3(p * 6.0 + 2.0);
+  float hx = fbm3((p + vec2(hE, 0.0)) * 6.0 + 2.0);
+  float hy = fbm3((p + vec2(0.0, hE)) * 6.0 + 2.0);
+  vec3 N = normalize(vec3((h0 - hx) * 9.0, (h0 - hy) * 9.0, 1.0));
+  float dif = max(dot(N, normalize(vec3(-0.45, 0.6, 0.66))), 0.0);
+  gr *= 0.68 + 0.60 * dif;
+
+  // ---- паутина хаотичных трещин
+  float tone;
+  float eD = cracks(p, tone);
+  float cr = 1.0 - smoothstep(0.0, 0.085, eD);
+  gr *= 0.82 + 0.36 * tone;
+  vec2 wv = vec2(fbm3(p * 9.0 + 1.3), fbm3(p * 9.0 + 7.7)) - 0.5;
+  float hair = smoothstep(0.024, 0.0, abs(fbm3(p * 19.0 + wv * 4.0) - 0.5));
+  cr = max(cr, hair * 0.55);
+  gr = mix(gr, gr * 0.22, cr);
+  gr += vec3(0.055, 0.060, 0.068) * smoothstep(0.14, 0.075, eD) * (1.0 - cr) * 0.75;
+  // из глубины трещин сочится зелёный свет платы
+  gr += vec3(0.020, 0.300, 0.130) * cr * (0.45 + 0.35 * sin(uTime * 1.3 + tone * 25.0));
+
+  // ---- маска объектов (экранные координаты): текст, блоки, края слева и справа
   float m0 = texture(uMask, uv).r;
   vec2 mp = vec2(2.4 / uRes.x, 2.4 / uRes.y);
   vec2 hp = vec2(6.5 / uRes.x, 6.5 / uRes.y);
@@ -683,101 +776,233 @@ void main(){
   float mh = (texture(uMask, uv + vec2(hp.x, hp.y)).r + texture(uMask, uv + vec2(-hp.x, hp.y)).r
             + texture(uMask, uv + vec2(hp.x, -hp.y)).r + texture(uMask, uv + vec2(-hp.x, -hp.y)).r) * 0.25;
   float mk = max(mb, mh * 0.88);
-  float mcut = smoothstep(0.16, 0.60, mk);        // 1 — графит снят вокруг объекта
-  float mrim = smoothstep(0.02, 0.28, mk) * (1.0 - smoothstep(0.55, 0.95, mk)); // светящийся венчик по краю
+  float mcut = smoothstep(0.16, 0.60, mk);
+  float mrim = smoothstep(0.02, 0.28, mk) * (1.0 - smoothstep(0.55, 0.95, mk));
 
-  // ---- рваный край воронки
-  float wob = fbm4(ps * 4.6 + vec2(0.0, uTime * 0.05)) - 0.5;
-  float crumb = vnoise(ps * 44.0 + 3.7) - 0.5;
-  float edge = dmg + wob * 0.36 + crumb * 0.09;
-  float hole = smoothstep(0.47, 0.53, edge);      // 1 — графита нет
-  float solid = (1.0 - hole) * (1.0 - mcut * 0.94);
-  float char = smoothstep(0.26, 0.50, edge) * solid;
+  // ---- дыры от оторванных чешуек (лежат на поверхности, едут с прокруткой)
+  float hh = texture(uHole, uv).r;
+  vec2 hz = vec2(1.6 / uRes.x, 1.6 / uRes.y);
+  float hb = (hh + texture(uHole, uv + vec2(hz.x, 0.0)).r + texture(uHole, uv - vec2(hz.x, 0.0)).r
+                 + texture(uHole, uv + vec2(0.0, hz.y)).r + texture(uHole, uv - vec2(0.0, hz.y)).r) * 0.2;
+  float hcut = smoothstep(0.12, 0.55, max(hh, hb * 0.9));
+  float hrim = smoothstep(0.02, 0.30, hb) * (1.0 - smoothstep(0.50, 0.95, hb));
 
-  // ---- верхний слой: графит
-  float blot = fbm3(p * 3.1 + 4.0);
-  vec3 gr = mix(vec3(0.070, 0.074, 0.083), vec3(0.170, 0.176, 0.190), blot);
-  float streak = fbm3(p * vec2(2.4, 150.0) + 11.0);
-  gr += (streak - 0.5) * 0.065;
-  gr += (fbm4(p * 22.0 + 2.3) - 0.5) * 0.050;
-  gr += (vnoise(p * 160.0) - 0.5) * 0.035;
-  float spk = hash21(floor(p * vec2(300.0, 200.0)));
-  gr += step(0.994, spk) * (0.035 + 0.035 * sin(uTime * 1.7 + spk * 90.0)) * vec3(0.72, 0.86, 1.0);
-  float hE = 0.012;
-  float h0 = fbm3(p * 5.0 + 2.0);
-  float hx = fbm3((p + vec2(hE, 0.0)) * 5.0 + 2.0);
-  float hy = fbm3((p + vec2(0.0, hE)) * 5.0 + 2.0);
-  vec3 N = normalize(vec3((h0 - hx) * 8.0, (h0 - hy) * 8.0, 1.0));
-  float dif = max(dot(N, normalize(vec3(-0.45, 0.6, 0.66))), 0.0);
-  gr *= 0.70 + 0.55 * dif;
-  float shc = uv.x * 0.82 + uv.y * 0.42 - 0.44 - 0.07 * sin(uTime * 0.33);
-  gr += exp(-shc * shc * 17.0) * vec3(0.040, 0.055, 0.080);
-  gr = mix(gr, gr * 0.30 + vec3(0.040, 0.024, 0.016), char * 0.9);
-
-  // ---- нижний слой: энергия под графитом
-  vec2 q = pe * 2.0 + vec2(0.0, -uTime * 0.10);
-  vec2 wq = vec2(fbm3(q + uTime * 0.06), fbm3(q + vec2(5.2, 1.3) - uTime * 0.05));
-  float pl = fbm4(q + wq * 1.7);
-  float rid = abs(fbm3(q * 1.9 + wq * 2.5) - 0.5) * 2.0;
-  rid = pow(clamp(1.0 - rid, 0.0, 1.0), 3.0);
-  vec3 eDeep = vec3(0.012, 0.070, 0.170);
-  vec3 eMid  = vec3(0.040, 0.400, 0.880);
-  vec3 eHot  = vec3(0.640, 0.940, 1.000);
-  vec3 en = mix(eDeep, eMid, smoothstep(0.16, 0.76, pl + 0.20 * wq.x));
-  en += eHot * rid * 0.52;
-  en *= 0.58 + 0.58 * (0.75 + 0.25 * sin(uTime * 1.15 + pl * 7.0));
-  en *= 0.86 + 0.62 * heat;
-  float ep = vnoise(pe * 58.0 + vec2(uTime * 0.35, -uTime * 0.62));
-  en += eHot * smoothstep(0.88, 1.0, ep) * 0.70;
-
-  // ---- молнии: тонкая яркая нить и ореол
-  float arc = clamp(bolt, 0.0, 1.6);
-  vec3 arcCol = vec3(0.55, 0.82, 1.0) * pow(arc, 1.5) * 1.25 + vec3(1.0) * pow(arc, 3.2) * 1.2;
-
-  // ---- пыль: сорванный графит летит наружу от воронки и тает
-  float age = clamp(1.0 - fresh, 0.0, 1.0);
-  float dust = 0.0, sparks = 0.0;
-  vec3 dustCol = vec3(0.6, 0.64, 0.7);
-  if (fresh > 0.01) {
-    // «наружу» — по градиенту поля на трёх масштабах (близко и далеко от края)
-    float gx = 0.0, gy = 0.0;
-    for (int i = 0; i < 3; i++) {
-      float rr = 0.03 * pow(2.0, float(i));
-      gx += dmgAt(uv + vec2(rr, 0.0)) - dmgAt(uv - vec2(rr, 0.0));
-      gy += dmgAt(uv + vec2(0.0, rr)) - dmgAt(uv - vec2(0.0, rr));
-    }
-    vec2 outDir = -vec2(gx, gy);
-    outDir /= max(length(outDir), 1e-5);
-
-    float shift = 0.02 + age * 0.20;
-    vec2 suv = uv - outDir * shift;                // воронка, сдвинутая наружу
-    float edge2 = dmgAt(suv) + wob * 0.36 + crumb * 0.09;
-    float shell = smoothstep(0.30, 0.50, edge2) * mix(0.35, 1.0, solid);
-    vec2 dp = (suv * sc) * 29.0;
-    float gn = vnoise(dp + vec2(uTime * 1.1, -uTime * 0.7)) * 0.60 + vnoise(dp * 2.7 - 5.0 + uTime * 0.4) * 0.40;
-    float flake = smoothstep(0.36, 0.74, gn);
-    float fade = fresh * sqrt(fresh);
-    dust = shell * (0.55 + 0.45 * flake) * fade;
-    float hsp = hash21(floor(dp * 1.4) + floor(uTime * 14.0) * 0.37);
-    sparks = step(0.982, hsp) * shell * fade;
-    dustCol = mix(vec3(0.42, 0.44, 0.49), vec3(1.0, 1.0, 1.0), gn * flake);
-    dustCol += vec3(0.65, 0.33, 0.12) * smoothstep(0.45, 0.95, heat) * flake;
-  }
-
-  // ---- сборка
-  vec3 col = mix(en, gr, solid);
-  col += vec3(0.36, 0.70, 1.0) * mrim * 0.55;     // венчик вокруг объектов и краёв
-  col *= 1.0 + mcut * 0.22;                       // под снятым графитом энергия ярче
-  float rim = exp(-pow((edge - 0.50) * 22.0, 2.0));
-  vec3 ember = mix(vec3(1.0, 0.46, 0.13), vec3(0.80, 0.94, 1.0), smoothstep(0.30, 0.95, heat) * 0.6);
-  col += ember * rim * (0.30 + 1.0 * heat);
-  col += arcCol;
-  col = mix(col, dustCol, clamp(dust, 0.0, 0.92));
-  col += vec3(1.0, 0.72, 0.42) * sparks * 1.6;
+  float cut = max(mcut, hcut);
+  float solid = 1.0 - clamp(cut, 0.0, 1.0) * 0.96;
+  vec3 col = mix(pcb * 1.12, gr, solid);
+  col += vec3(0.22, 1.00, 0.52) * max(mrim, hrim) * 0.50;
 
   float vg = 1.0 - smoothstep(0.55, 1.18, length((uv - 0.5) * vec2(1.05, 1.35)));
-  col *= mix(0.58, 1.0, vg);
+  col *= mix(0.62, 1.0, vg);
   o = vec4(max(col, 0.0), 1.0);
+}`;
+
+  // ---- физика частиц (GPGPU: полноэкранный проход по сетке частиц, два выхода P и V)
+  var FS_PHYS = `#version 300 es
+precision highp float;
+uniform sampler2D uP;
+uniform sampler2D uV;
+uniform sampler2D uH;
+uniform sampler2D uMask;
+uniform vec2 uRes;         // экран, CSS px
+uniform float uDt;
+uniform float uTime;
+uniform float uScroll;     // прокрутка, CSS px
+uniform float uMouseOn;
+uniform float uRadius;
+uniform float uBurst;
+uniform vec2 uMouse;
+uniform vec2 uMouseVel;
+layout(location=0) out vec4 oP;
+layout(location=1) out vec4 oV;
+float maskAt(vec2 q){
+  vec2 uv = vec2(q.x / uRes.x, 1.0 - q.y / uRes.y);
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
+  return texture(uMask, uv).r;
+}
+void main(){
+  ivec2 tc = ivec2(gl_FragCoord.xy);
+  vec4 P = texelFetch(uP, tc, 0);
+  vec4 V = texelFetch(uV, tc, 0);
+  vec4 H = texelFetch(uH, tc, 0);
+  float px = P.x, py = P.y, z = P.z, st = P.w;
+  float vx = V.x, vy = V.y, vz = V.z, ang = V.w;
+  float seed = H.z;
+  vec2 home = vec2(H.x, H.y - uScroll);       // родное место на поверхности (едет с страницей)
+  float dt = min(uDt, 0.05);
+  const float G = 1350.0;
+
+  if (st < 0.5) {
+    // лежит на поверхности
+    px = home.x; py = home.y; z = 0.0; vx = 0.0; vy = 0.0; vz = 0.0; ang = 0.0;
+    if (uMouseOn > 0.5 && maskAt(home) < 0.35) {
+      vec2 d = home - uMouse;
+      float dist = length(d);
+      if (dist < uRadius) {
+        float f = 1.0 - dist / uRadius;
+        float sp = clamp(length(uMouseVel) / 900.0, 0.0, 1.5);
+        float pw = f * (0.30 + sp + 0.9 * uBurst);
+        if (pw > 0.10 + fract(seed * 31.7) * 0.12) {
+          vec2 dir = dist > 0.001 ? d / dist : vec2(1.0, 0.0);
+          vec2 tn = vec2(-dir.y, dir.x) * (fract(seed * 7.3) * 2.0 - 1.0);
+          vx = dir.x * (70.0 + 380.0 * pw) + tn.x * 90.0 + uMouseVel.x * 0.30;
+          vy = dir.y * (70.0 + 380.0 * pw) + tn.y * 90.0 + uMouseVel.y * 0.30;
+          vz = 80.0 + 250.0 * pw + fract(seed * 3.9) * 50.0;
+          ang = seed * 6.2831853;
+          st = 1.0;
+        }
+      }
+    }
+  } else if (st < 1.5) {
+    // в полёте: летит вперёд (вверх) и падает; на экране не следует за прокруткой
+    px += vx * dt; py += vy * dt; z += vz * dt; vz -= G * dt;
+    float dmp = exp(-1.1 * dt);
+    vx *= dmp; vy *= dmp;
+    ang += (fract(seed * 13.7) - 0.5) * 11.0 * dt;
+    // врезается в элементы интерфейса: отскок по нормали маски
+    float ms = maskAt(vec2(px, py));
+    if (ms > 0.35) {
+      float gx = maskAt(vec2(px + 4.0, py)) - maskAt(vec2(px - 4.0, py));
+      float gy = maskAt(vec2(px, py + 4.0)) - maskAt(vec2(px, py - 4.0));
+      vec2 n = -vec2(gx, gy);
+      float nl = length(n);
+      n = nl > 1e-4 ? n / nl : vec2(0.0, -1.0);
+      px += n.x * 4.0; py += n.y * 4.0;
+      float vn = vx * n.x + vy * n.y;
+      if (vn < 0.0) { vx -= 1.55 * vn * n.x; vy -= 1.55 * vn * n.y; vx *= 0.78; vy *= 0.78; }
+    }
+    if (z <= 0.0 && vz < 0.0) {
+      z = -(0.7 + fract(seed * 23.1) * 1.9);   // лежит, пока таймер (отрицательный z) не дойдёт до 0
+      st = 2.0; vx = 0.0; vy = 0.0; vz = 0.0;
+    }
+  } else if (st < 2.5) {
+    // лежит после падения
+    z += dt;
+    if (z >= 0.0) { z = 0.0; st = 3.0; vx = 0.0; vy = 0.0; vz = 0.0; }
+  } else {
+    // ожила и притягивается к родному месту на поверхности
+    vec2 d = home - vec2(px, py);
+    vx += d.x * 34.0 * dt; vy += d.y * 34.0 * dt;
+    float dmp = exp(-5.5 * dt);
+    vx *= dmp; vy *= dmp;
+    px += vx * dt; py += vy * dt;
+    ang *= exp(-6.0 * dt);
+    z = 0.0;
+    if (length(d) < 0.9 && length(vec2(vx, vy)) < 28.0) {
+      px = home.x; py = home.y; st = 0.0; vx = 0.0; vy = 0.0; vz = 0.0; ang = 0.0;
+    }
+  }
+  oP = vec4(px, py, z, st);
+  oV = vec4(vx, vy, vz, ang);
+}`;
+
+  // ---- рисование обломков (инстансы: один квад на частицу, состояние читается из текстур)
+  var VS_PART = `#version 300 es
+precision highp float;
+uniform sampler2D uP;
+uniform sampler2D uV;
+uniform sampler2D uH;
+uniform vec2 uRes;
+uniform vec2 uTexSize;
+out vec2 vLoc;
+out float vSeed;
+out float vZ;
+out float vAng;
+void main(){
+  int id = gl_InstanceID;
+  ivec2 tc = ivec2(id % int(uTexSize.x), id / int(uTexSize.x));
+  vec4 P = texelFetch(uP, tc, 0);
+  vec4 V = texelFetch(uV, tc, 0);
+  vec4 H = texelFetch(uH, tc, 0);
+  int c = gl_VertexID;
+  float cx = (c == 1 || c == 2 || c == 4) ? 1.0 : 0.0;
+  float cy = (c == 2 || c == 4 || c == 5) ? 1.0 : 0.0;
+  vec2 l = vec2(cx, cy) * 2.0 - 1.0;
+  vLoc = l; vSeed = H.z; vZ = 0.0; vAng = 0.0;
+  if (P.w < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float z = max(P.z, 0.0);
+  float ca = cos(V.w), sa = sin(V.w);
+  vec2 r = vec2(l.x * ca - l.y * sa, l.x * sa + l.y * ca);
+  float sz = H.w * (1.0 + z * 0.007);
+  vec2 sp = vec2(P.x, P.y - z * 0.40) + r * sz;
+  vec2 ndc = vec2(sp.x / uRes.x * 2.0 - 1.0, 1.0 - sp.y / uRes.y * 2.0);
+  gl_Position = vec4(ndc, 0.0, 1.0);
+  vZ = z; vAng = V.w;
+}`;
+
+  var FS_PART = `#version 300 es
+precision highp float;
+in vec2 vLoc;
+in float vSeed;
+in float vZ;
+in float vAng;
+out vec4 o;
+${NOISE}
+${COMMON}
+${SHARD}
+void main(){
+  float sd = shard(vLoc, vSeed);
+  if (sd > 0.05) discard;
+  float aa = 1.0 - smoothstep(-0.035, 0.05, sd);
+  float d = max(-sd, 0.0);
+  vec2 lp = vLoc * 3.4 + vSeed * 19.0 + vAng * 0.7;
+  float blot = fbm3(lp + 2.0);
+  vec3 gr = mix(vec3(0.105, 0.112, 0.120), vec3(0.245, 0.252, 0.262), blot);
+  gr += (fbm4(lp * 5.0 + 1.3) - 0.5) * 0.055;
+  gr += (vnoise(lp * 26.0) - 0.5) * 0.045;
+  gr *= 0.72 + 0.42 * sin(vAng * 1.7 + vSeed * 11.0);
+  float edge = smoothstep(0.16, 0.04, d);
+  gr *= 1.0 - edge * 0.72;
+  gr += vec3(0.07, 0.075, 0.085) * smoothstep(0.24, 0.13, d) * (1.0 - edge) * 0.65;
+  gr += vec3(0.08, 0.90, 0.42) * edge * clamp(1.0 - max(vZ, 0.0) * 0.018, 0.0, 1.0) * 0.30;
+  o = vec4(gr, aa);
+}`;
+
+  // ---- дыры от оторванных чешуек: рисуем на поверхности (в экранных координатах)
+  var VS_HOLE = `#version 300 es
+precision highp float;
+uniform sampler2D uP;
+uniform sampler2D uH;
+uniform vec2 uRes;
+uniform float uScroll;
+uniform vec2 uTexSize;
+out vec2 vLoc;
+out float vSeed;
+out float vAlpha;
+void main(){
+  int id = gl_InstanceID;
+  ivec2 tc = ivec2(id % int(uTexSize.x), id / int(uTexSize.x));
+  vec4 P = texelFetch(uP, tc, 0);
+  vec4 H = texelFetch(uH, tc, 0);
+  int c = gl_VertexID;
+  float cx = (c == 1 || c == 2 || c == 4) ? 1.0 : 0.0;
+  float cy = (c == 2 || c == 4 || c == 5) ? 1.0 : 0.0;
+  vec2 l = vec2(cx, cy) * 2.0 - 1.0;
+  vLoc = l; vSeed = H.z; vAlpha = 0.0;
+  if (P.w < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec2 home = vec2(H.x, H.y - uScroll);
+  vec2 sp = home + l * (H.w * 1.04);
+  vec2 ndc = vec2(sp.x / uRes.x * 2.0 - 1.0, 1.0 - sp.y / uRes.y * 2.0);
+  gl_Position = vec4(ndc, 0.0, 1.0);
+  float a = 1.0;
+  if (P.w > 2.5) a = clamp(length(vec2(P.x, P.y) - home) / max(H.w, 1.0), 0.0, 1.0);
+  vAlpha = a;
+}`;
+
+  var FS_HOLE = `#version 300 es
+precision highp float;
+in vec2 vLoc;
+in float vSeed;
+in float vAlpha;
+out vec4 o;
+${NOISE}
+${COMMON}
+${SHARD}
+void main(){
+  float sd = shard(vLoc, vSeed);
+  if (sd > 0.03) discard;
+  float a = (1.0 - smoothstep(-0.02, 0.04, sd)) * vAlpha;
+  o = vec4(a, a, a, 1.0);
 }`;
 
   var FS_BRT = `#version 300 es
@@ -793,7 +1018,7 @@ void main(){
          + texture(uTex, vUv + uPx * vec2( 0.5,  0.5)).rgb;
   c *= 0.25;
   float br = max(c.r, max(c.g, c.b));
-  o = vec4(c * smoothstep(0.55, 0.90, br), 1.0);
+  o = vec4(c * smoothstep(0.50, 0.85, br), 1.0);
 }`;
 
   var FS_BLR = `#version 300 es
@@ -821,7 +1046,7 @@ ${NOISE}
 void main(){
   vec3 s = texture(uScene, vUv).rgb;
   vec3 b = texture(uBloom, vUv).rgb;
-  vec3 c = s + b * 1.25;
+  vec3 c = s + b * 1.15;
   c = c / (1.0 + c * 0.10);
   vec3 hi = max(c - 0.78, 0.0);
   c = min(c, vec3(0.78)) + 0.22 * (1.0 - exp(-hi * 1.8));
@@ -843,7 +1068,7 @@ void main(){
       }
       return s;
     }
-    function mkProg(vs, fs, names) {
+    function mkProg(vs, fs, names, outs) {
       var v = mkShader(gl.VERTEX_SHADER, vs);
       var f = mkShader(gl.FRAGMENT_SHADER, fs);
       if (!v || !f) return null;
@@ -863,19 +1088,21 @@ void main(){
       return { p: p, u: u };
     }
 
-    var P_SPLAT = mkProg(VS_SPLAT, FS_SPLAT, []);
-    var P_UPD = mkProg(VS_FULL, FS_UPD, ['uPrev', 'uSpl', 'uDt']);
-    var P_CMP = mkProg(VS_FULL, FS_CMP, ['uField', 'uMask', 'uRes', 'uTime', 'uScroll']);
+    var P_PCB = mkProg(VS_FULL, FS_PCB, ['uRes', 'uTime', 'uScroll']);
+    var P_SCENE = mkProg(VS_FULL, FS_SCENE, ['uMask', 'uHole', 'uPCB', 'uRes', 'uTime', 'uScroll']);
+    var P_PHYS = mkProg(VS_FULL, FS_PHYS, ['uP', 'uV', 'uH', 'uMask', 'uRes', 'uDt', 'uTime', 'uScroll', 'uMouseOn', 'uRadius', 'uBurst', 'uMouse', 'uMouseVel'], ['oP', 'oV']);
+    var P_PART = mkProg(VS_PART, FS_PART, ['uP', 'uV', 'uH', 'uRes', 'uTexSize']);
+    var P_HOLE = mkProg(VS_HOLE, FS_HOLE, ['uP', 'uH', 'uRes', 'uScroll', 'uTexSize']);
     var P_BRT = mkProg(VS_FULL, FS_BRT, ['uTex', 'uPx']);
     var P_BLR = mkProg(VS_FULL, FS_BLR, ['uTex', 'uDir']);
     var P_FIN = mkProg(VS_FULL, FS_FIN, ['uScene', 'uBloom', 'uRes', 'uTime']);
-    if (!P_SPLAT || !P_UPD || !P_CMP || !P_BRT || !P_BLR || !P_FIN) { grey(); return; }
+    if (!P_PCB || !P_SCENE || !P_PHYS || !P_PART || !P_HOLE || !P_BRT || !P_BLR || !P_FIN) { grey(); return; }
 
     // -------------------------------------------------------------- маска объектов страницы
     // Белые пятна = непрозрачные места: строки текста (настоящими буквами), блоки с фоном
     // (карточки, кнопки, плитки, значки, рамка движка) и край экрана слева и справа
     // (верх и низ не берём). Маска лежит в экранных координатах и пересобирается
-    // при прокрутке и правках страницы; шейдер снимает по ней графит и рисует венчик.
+    // при прокрутке и правках страницы; по ней снимается графит и бьются частицы.
     var maskTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, maskTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -904,7 +1131,6 @@ void main(){
       maskItems = { els: [], texts: [] };
       var root = document.querySelector('.wrap');
       if (!root) return;
-      // текст: узлы дерева, их шрифт и превращение регистра
       var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
       var n;
       while ((n = walker.nextNode())) {
@@ -926,7 +1152,6 @@ void main(){
         rng.selectNodeContents(n);
         maskItems.texts.push({ rng: rng, txt: txt, font: font, fs: fs });
       }
-      // непрозрачные блоки: фон с альфой, картинки, кнопки, рамки, значки
       var els = root.querySelectorAll('*');
       for (var i = 0; i < els.length; i++) {
         var el = els[i];
@@ -942,7 +1167,6 @@ void main(){
         var rad = parseFloat(cs2.borderTopLeftRadius) || 0;
         maskItems.els.push({ el: el, rad: rad });
       }
-      // значки отладки стоят вне .wrap
       var extra = document.querySelectorAll('.dbgbtn, .dbglist');
       for (var j = 0; j < extra.length; j++) {
         if (extra[j].hidden) continue;
@@ -968,10 +1192,9 @@ void main(){
       var ctx = mctx;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, MW, MH);
-      ctx.setTransform(MW / vw, 0, 0, MH / vh, 0, 0);   // рисуем в координатах страницы (CSS px)
+      ctx.setTransform(MW / vw, 0, 0, MH / vh, 0, 0);
       ctx.fillStyle = '#fff';
       ctx.globalAlpha = 1;
-      // край экрана: слева и справа, верх и низ не трогаем
       var ew = Math.max(14, Math.min(38, vw * 0.02));
       ctx.fillRect(0, 0, ew, vh);
       ctx.fillRect(vw - ew, 0, ew, vh);
@@ -996,7 +1219,6 @@ void main(){
           ctx.font = tx.font;
           ctx.fillText(tx.txt, r.left, r.top + r.height * 0.5);
         } else {
-          // перенос строк: каждая строка — сжатый по высоте прямоугольник
           for (var k = 0; k < rects.length; k++) {
             r = rects[k];
             if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > vh || r.left > vw || r.right < 0) continue;
@@ -1012,7 +1234,7 @@ void main(){
       if (!maskReady) return;
       try {
         gl.bindTexture(gl.TEXTURE_2D, maskTex);
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);   // v=0 в шейдере — низ экрана
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mcv);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         gl.bindTexture(gl.TEXTURE_2D, null);
@@ -1030,21 +1252,18 @@ void main(){
       });
     }
 
-
     // -------------------------------------------------------------- цели отрисовки
-    var hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-    var F1 = null, F2 = null, SP = null, SC = null, B1 = null, B2 = null;
-    var W = 0, H = 0, FW = 0, FH = 0, BW = 0, BH = 0;
+    var PCB = null, HF = null, SC = null, B1 = null, B2 = null;
+    var W = 0, H = 0, PBW = 0, PBH = 0, HFW = 0, HFH = 0, BW = 0, BH = 0;
 
-    function target(w, h, hi) {
+    function target(w, h) {
       var tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      if (hi && hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
-      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       var fbo = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
@@ -1055,122 +1274,126 @@ void main(){
       return { tex: tex, fbo: fbo, w: w, h: h, ok: ok };
     }
     function drop(t) { if (!t) return; try { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); } catch (e) {} }
-    function dropAll() { drop(F1); drop(F2); drop(SP); drop(SC); drop(B1); drop(B2); F1 = F2 = SP = SC = B1 = B2 = null; }
+    function dropAll() { drop(PCB); drop(HF); drop(SC); drop(B1); drop(B2); PCB = HF = SC = B1 = B2 = null; }
+
+    // -------------------------------------------------------------- частицы: буферы на GPU
+    // Сетка PW×PH — по пикселю на частицу, каждый пиксель хранит состояние.
+    // P: (x, y, z, состояние) — экранные px; V: (vx, vy, vz, угол); H: (дом.x, дом.y, seed, размер).
+    // Дом хранится в координатах страницы (плывёт с прокруткой), полёт — в экранных.
+    var PW = 64, PH = 64, NP = PW * PH;
+    var partOn = false, partNeedInit = true, partInitAt = 0, worldHUsed = 0, lVW = 0, lVH = 0;
+    var pPair = [null, null], pCur = 0, pHome = null;
+    var extF = gl.getExtension('EXT_color_buffer_float');
+
+    function makeFloatTex(w, h) {
+      var tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      return tex;
+    }
+    function makeStatePair() {
+      var p = makeFloatTex(PW, PH), v = makeFloatTex(PW, PH);
+      var fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, p, 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, v, 0);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      var ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { p: p, v: v, fbo: fbo, ok: ok };
+    }
+    if (extF) {
+      try {
+        pHome = makeFloatTex(PW, PH);
+        pPair[0] = makeStatePair();
+        pPair[1] = makeStatePair();
+        partOn = !!(pPair[0].ok && pPair[1].ok);
+      } catch (e) { partOn = false; }
+      if (partOn) PageFx.particles = NP;
+    }
+
+    function uploadFloat(tex, data) {
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, PW, PH, 0, gl.RGBA, gl.FLOAT, data);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+    }
+    function particlesInit() {
+      if (!partOn) return;
+      var vw = Math.max(2, document.documentElement.clientWidth || window.innerWidth || 2);
+      var vh = Math.max(2, window.innerHeight || 2);
+      var worldH = Math.max(vw * 0.5, document.documentElement.scrollHeight || vh, vh);
+      var cell = Math.max(13, Math.min(30, vh / 36));
+      var Hd = new Float32Array(NP * 4), Pd = new Float32Array(NP * 4), Vd = new Float32Array(NP * 4);
+      for (var i = 0; i < NP; i++) {
+        var hx = Math.random() * vw;
+        var hy = Math.random() * worldH;
+        var sz = cell * (0.85 + Math.random() * 0.60);
+        Hd[i * 4] = hx; Hd[i * 4 + 1] = hy; Hd[i * 4 + 2] = Math.random(); Hd[i * 4 + 3] = sz;
+        Pd[i * 4] = hx; Pd[i * 4 + 1] = hy;
+      }
+      uploadFloat(pHome, Hd);
+      uploadFloat(pPair[0].p, Pd); uploadFloat(pPair[0].v, Vd);
+      uploadFloat(pPair[1].p, Pd); uploadFloat(pPair[1].v, Vd);
+      pCur = 0;
+      worldHUsed = worldH; lVW = vw; lVH = vh;
+      partNeedInit = false; partInitAt = Date.now();
+    }
+
+    var emptyVAO = gl.createVertexArray();
 
     function size() {
       var r = cv.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) return;
-      // кадр всей страницы: держим бюджет пикселей (~1.9 Мпикс) — шейдер не тяжёлый, но не бесплатный
       var dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(1.9e6 / (r.width * r.height)));
       dpr = Math.max(0.6, dpr);
       var w = Math.max(2, Math.round(r.width * dpr));
       var h = Math.max(2, Math.round(r.height * dpr));
-      if (w === W && h === H && F1) return;
+      if (w === W && h === H && SC) return;
       dropAll();
       W = w; H = h;
       cv.width = w; cv.height = h;
-      FW = Math.max(48, Math.round(w * 0.5)); FH = Math.max(24, Math.round(h * 0.5));
+      PBW = Math.max(64, w >> 1); PBH = Math.max(36, h >> 1);
+      HFW = Math.max(64, Math.round(w / 3)); HFH = Math.max(36, Math.round(h / 3));
       BW = Math.max(24, w >> 2); BH = Math.max(16, h >> 2);
-      for (var attempt = 0; attempt < 2; attempt++) {
-        SC = target(W, H, false);
-        B1 = target(BW, BH, false);
-        B2 = target(BW, BH, false);
-        F1 = target(FW, FH, true);
-        F2 = target(FW, FH, true);
-        SP = target(FW, FH, true);
-        if (F1.ok && F2.ok && SP.ok && SC.ok && B1.ok && B2.ok) break;
-        dropAll();
-        hdr = false;                 // поле не влезло в полтора байта — берём обычные байты
-      }
-      if (!F1) return;
-      if (!ptr.has) { ptr.x = W * 0.5; ptr.y = H * 0.5; }
+      SC = target(W, H);
+      PCB = target(PBW, PBH);
+      HF = target(HFW, HFH);
+      B1 = target(BW, BH);
+      B2 = target(BW, BH);
+      partNeedInit = true;
     }
 
-    // -------------------------------------------------------------- буфер вершин для ожогов и молний
-    var vao = gl.createVertexArray();
-    var vbo = gl.createBuffer();
-    var MAXV = 900;
-    var vbuf = new Float32Array(MAXV * 6);
-    var vn = 0;
-    gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-    gl.bufferData(gl.ARRAY_BUFFER, vbuf.byteLength, gl.DYNAMIC_DRAW);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 24, 0);
-    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 8);
-    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 24, 16);
-    gl.bindVertexArray(null);
-
-    function pushV(px, py, lx, ly, lane, str) {
-      if (vn >= MAXV) return;
-      var o = vn * 6;
-      vbuf[o] = px / W * 2 - 1;
-      vbuf[o + 1] = 1 - py / H * 2;
-      vbuf[o + 2] = lx;
-      vbuf[o + 3] = ly;
-      vbuf[o + 4] = lane;
-      vbuf[o + 5] = str;
-      vn++;
-    }
-    function quad(x0, y0, x1, y1, lane, str) {
-      pushV(x0, y0, -1, -1, lane, str); pushV(x1, y0, 1, -1, lane, str); pushV(x1, y1, 1, 1, lane, str);
-      pushV(x0, y0, -1, -1, lane, str); pushV(x1, y1, 1, 1, lane, str); pushV(x0, y1, -1, 1, lane, str);
-    }
-    function seg(x0, y0, x1, y1, w, str) {
-      var dx = x1 - x0, dy = y1 - y0;
-      var L = Math.sqrt(dx * dx + dy * dy) || 1;
-      var nx = -dy / L * w, ny = dx / L * w;
-      pushV(x0 - nx, y0 - ny, 0, -1, 1, str);
-      pushV(x1 - nx, y1 - ny, 1, -1, 1, str);
-      pushV(x1 + nx, y1 + ny, 1, 1, 1, str);
-      pushV(x0 - nx, y0 - ny, 0, -1, 1, str);
-      pushV(x1 + nx, y1 + ny, 1, 1, 1, str);
-      pushV(x0 + nx, y0 + ny, 0, 1, 1, str);
-    }
-
-    // -------------------------------------------------------------- курсор и молнии
-    var ptr = { x: 0, y: 0, vx: 0, vy: 0, speed: 0, has: false, moved: false };
-    var K = 1, ro = false, idle = 0, roamT = 0;
-
+    // -------------------------------------------------------------- мышь (точка воздействия)
+    var mouse = { x: -9999, y: -9999, vx: 0, vy: 0, t: 0, on: false, burst: 0 };
     function onMove(e) {
-      var r = cv.getBoundingClientRect();
-      if (!r.width || !r.height || !W) return;
-      var x = (e.clientX - r.left) * (W / r.width);
-      var y = (e.clientY - r.top) * (H / r.height);
       var now = (window.performance && performance.now) ? performance.now() : Date.now();
-      if (!ptr.has) { ptr.has = true; ptr.x = x; ptr.y = y; ptr.t = now; }
-      var dx = x - ptr.x, dy = y - ptr.y;
-      var dt = Math.max(4, now - ptr.t);
-      var v = Math.sqrt(dx * dx + dy * dy) / (dt / 1000);
-      ptr.vx = dx; ptr.vy = dy;
-      ptr.speed = ptr.speed * 0.55 + Math.min(v, W * 4) * 0.45;
-      ptr.x = x; ptr.y = y; ptr.t = now;
-      ptr.moved = true;
-      idle = 0; ro = false;
-    }
-    // мышь двигается где угодно на странице — фон реагирует
-    window.addEventListener('pointermove', onMove, { passive: true });
-    window.addEventListener('pointerdown', onMove, { passive: true });
-
-    function bolt(x, y, spd) {
-      var len = (48 + 250 * spd) * K;
-      var segs = 6 + ((Math.random() * 4) | 0);
-      var a;
-      if ((ptr.vx || ptr.vy) && Math.random() < 0.65) a = Math.atan2(-ptr.vy, -ptr.vx) + (Math.random() - 0.5) * 2.1;
-      else a = Math.random() * Math.PI * 2;
-      var w0 = (1.7 + 3.0 * spd) * K;
-      var px = x, py = y;
-      for (var i = 0; i < segs; i++) {
-        a += (Math.random() - 0.5) * 0.85;
-        var sl = len / segs * (0.72 + Math.random() * 0.56);
-        var qx = px + Math.cos(a) * sl, qy = py + Math.sin(a) * sl;
-        seg(px, py, qx, qy, Math.max(2.0 * K, w0 * (1 - 0.5 * i / segs)), 1.0 - 0.2 * i / segs);
-        px = qx; py = qy;
+      var x = e.clientX, y = e.clientY;
+      if (mouse.t) {
+        var dt = (now - mouse.t) / 1000;
+        if (dt > 0.002) {
+          var ivx = (x - mouse.x) / dt, ivy = (y - mouse.y) / dt;
+          mouse.vx = mouse.vx * 0.55 + ivx * 0.45;
+          mouse.vy = mouse.vy * 0.55 + ivy * 0.45;
+        }
       }
+      mouse.x = x; mouse.y = y; mouse.t = now; mouse.on = true;
     }
+    function onDown(e) {
+      onMove(e);
+      mouse.burst = (window.performance && performance.now) ? performance.now() : Date.now();
+    }
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerdown', onDown, { passive: true });
 
     // -------------------------------------------------------------- рисование
     function full() { gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     function tex(unit, t) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t.tex); }
+    function bindT(unit, t) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); }
     function blur(src, dst, dx, dy) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
       gl.viewport(0, 0, BW, BH);
@@ -1180,82 +1403,111 @@ void main(){
     }
 
     function frame(dt, tm) {
-      // — что делает курсор
-      var active = false;
-      if (ptr.moved) { active = true; ptr.moved = false; }
-      if (!active) {
-        idle += dt;
-        if (idle > 3.5 && !reduced) {
-          // мышь давно не двигали — курсор тихо блуждает сам, чтобы фон жил
-          if (!ro) { ro = true; roamT = 0; ptr.x = W * 0.5; ptr.y = H * 0.5; ptr.speed = 0; ptr.vx = 0; ptr.vy = 0; }
-          roamT += dt;
-          var nx = W * (0.50 + 0.40 * Math.sin(roamT * 0.27));
-          var ny = H * (0.48 + 0.34 * Math.sin(roamT * 0.41 + 1.1));
-          ptr.vx = nx - ptr.x; ptr.vy = ny - ptr.y;
-          var rv = Math.sqrt(ptr.vx * ptr.vx + ptr.vy * ptr.vy) / dt;
-          ptr.speed = ptr.speed * 0.6 + Math.min(rv, W * 2.2) * 0.4;
-          ptr.x = nx; ptr.y = ny;
-          active = true;
-        }
-      }
-      if (!active) ptr.speed *= Math.exp(-dt * 10);
+      var vw = Math.max(2, document.documentElement.clientWidth || window.innerWidth || 2);
+      var vh = Math.max(2, window.innerHeight || 2);
+      var scrollPx = window.scrollY || window.pageYOffset || 0;
+      var scrollH = Math.max(document.documentElement.scrollHeight || vh, vh);
 
-      K = Math.max(0.7, Math.min(1.9, H / 760));
-      var vv = Math.min(W, H);
-      var spd = Math.min(1, ptr.speed / (vv * 1.9));
-
-      // — ожог под курсором и молнии от него
-      vn = 0;
-      if (active && spd > 0.035) {
-        var rr = (11 + 47 * spd) * K;
-        quad(ptr.x - rr, ptr.y - rr, ptr.x + rr, ptr.y + rr, 0, 0.72 + 0.28 * spd);
-        if (Math.random() < 0.16 + 0.95 * spd) {
-          var nb = 1 + (Math.random() < spd * 0.75 ? 1 : 0) + (Math.random() < spd * 0.4 ? 1 : 0);
-          for (var b = 0; b < nb; b++) bolt(ptr.x, ptr.y, spd);
+      // частицы: первичная раскладка и переинициализация при смене размеров/высоты страницы
+      if (partOn) {
+        var nowMs = Date.now();
+        if (partNeedInit && (!partInitAt || nowMs - partInitAt > 250)) particlesInit();
+        if (vw !== lVW || vh !== lVH || Math.abs(scrollH - worldHUsed) > 90) {
+          if (nowMs - partInitAt > 300) particlesInit();
         }
       }
 
-      // — пятно ожогов и молний
-      gl.bindFramebuffer(gl.FRAMEBUFFER, SP.fbo);
-      gl.viewport(0, 0, FW, FH);
-      gl.disable(gl.BLEND);
+      var now = (window.performance && performance.now) ? performance.now() : Date.now();
+      var mOn = mouse.on ? 1 : 0;
+      mouse.on = false;
+      var decay = Math.exp(-2.6 * dt);
+      mouse.vx *= decay; mouse.vy *= decay;
+      var mSpeed = Math.sqrt(mouse.vx * mouse.vx + mouse.vy * mouse.vy);
+      var mRadius = 85 + 95 * Math.min(1, mSpeed / 1100);
+      var mBurst = (now - mouse.burst < 140 && mouse.burst) ? 1 : 0;
+
+      // — физика частиц (если GPU умеет float-цели)
+      if (partOn && pPair[pCur] && worldHUsed > 0) {
+        var src = pPair[pCur], dst = pPair[1 - pCur];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
+        gl.viewport(0, 0, PW, PH);
+        gl.disable(gl.BLEND);
+        gl.useProgram(P_PHYS.p);
+        bindT(0, src.p); gl.uniform1i(P_PHYS.u.uP, 0);
+        bindT(1, src.v); gl.uniform1i(P_PHYS.u.uV, 1);
+        bindT(2, pHome); gl.uniform1i(P_PHYS.u.uH, 2);
+        bindT(3, maskTex); gl.uniform1i(P_PHYS.u.uMask, 3);
+        gl.uniform2f(P_PHYS.u.uRes, vw, vh);
+        gl.uniform1f(P_PHYS.u.uDt, dt);
+        gl.uniform1f(P_PHYS.u.uTime, tm);
+        gl.uniform1f(P_PHYS.u.uScroll, scrollPx);
+        gl.uniform1f(P_PHYS.u.uMouseOn, mOn);
+        gl.uniform1f(P_PHYS.u.uRadius, mRadius);
+        gl.uniform1f(P_PHYS.u.uBurst, mBurst);
+        gl.uniform2f(P_PHYS.u.uMouse, mouse.x, mouse.y);
+        gl.uniform2f(P_PHYS.u.uMouseVel, mouse.vx, mouse.vy);
+        full();
+        pCur = 1 - pCur;
+      }
+
+      // — дыры от оторванных чешуек (поверхность, едут с прокруткой)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, HF.fbo);
+      gl.viewport(0, 0, HFW, HFH);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      if (vn) {
-        gl.useProgram(P_SPLAT.p);
-        gl.bindVertexArray(vao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, vbuf.subarray(0, vn * 6));
+      if (partOn && pPair[pCur] && worldHUsed > 0) {
+        gl.useProgram(P_HOLE.p);
+        bindT(0, pPair[pCur].p); gl.uniform1i(P_HOLE.u.uP, 0);
+        bindT(1, pHome); gl.uniform1i(P_HOLE.u.uH, 1);
+        gl.uniform2f(P_HOLE.u.uRes, vw, vh);
+        gl.uniform1f(P_HOLE.u.uScroll, scrollPx);
+        gl.uniform2f(P_HOLE.u.uTexSize, PW, PH);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE);
-        gl.drawArrays(gl.TRIANGLES, 0, vn);
-        gl.disable(gl.BLEND);
+        gl.bindVertexArray(emptyVAO);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, NP);
         gl.bindVertexArray(null);
+        gl.disable(gl.BLEND);
       }
 
-      // — поле разрушения: зарастание и остывание
-      var prev = F1, next = F2;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, next.fbo);
-      gl.viewport(0, 0, FW, FH);
-      gl.useProgram(P_UPD.p);
-      tex(0, prev); gl.uniform1i(P_UPD.u.uPrev, 0);
-      tex(1, SP); gl.uniform1i(P_UPD.u.uSpl, 1);
-      gl.uniform1f(P_UPD.u.uDt, dt);
+      // — нижний слой: зелёный неон платы (половинное разрешение)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, PCB.fbo);
+      gl.viewport(0, 0, PBW, PBH);
+      gl.useProgram(P_PCB.p);
+      gl.uniform2f(P_PCB.u.uRes, W, H);
+      gl.uniform1f(P_PCB.u.uTime, tm);
+      gl.uniform1f(P_PCB.u.uScroll, scrollPx / vh);
       full();
-      F1 = next; F2 = prev;
 
-      // — кадр: графит, свечение, пыль, молнии
+      // — сборка: плата + графит с трещинами, маска и дыры
       gl.bindFramebuffer(gl.FRAMEBUFFER, SC.fbo);
       gl.viewport(0, 0, W, H);
-      gl.useProgram(P_CMP.p);
-      // прокрутка страницы: в шейдер идёт смещение, рисунок едет вместе со страницей
-      gl.uniform1f(P_CMP.u.uScroll, (window.scrollY || window.pageYOffset || 0) / (window.innerHeight || 1));
-      tex(0, F1); gl.uniform1i(P_CMP.u.uField, 0);
-      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, maskTex);
-      gl.uniform1i(P_CMP.u.uMask, 2);
-      gl.uniform2f(P_CMP.u.uRes, W, H);
-      gl.uniform1f(P_CMP.u.uTime, tm);
+      gl.useProgram(P_SCENE.p);
+      bindT(0, maskTex); gl.uniform1i(P_SCENE.u.uMask, 0);
+      tex(1, HF); gl.uniform1i(P_SCENE.u.uHole, 1);
+      tex(2, PCB); gl.uniform1i(P_SCENE.u.uPCB, 2);
+      gl.uniform2f(P_SCENE.u.uRes, W, H);
+      gl.uniform1f(P_SCENE.u.uTime, tm);
+      gl.uniform1f(P_SCENE.u.uScroll, scrollPx / vh);
       full();
+
+      // — летящие обломки поверх кадра (пока часть чешуек в полёте, рисуем их поверх)
+      if (partOn && pPair[pCur] && worldHUsed > 0) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, SC.fbo);
+        gl.viewport(0, 0, W, H);
+        gl.useProgram(P_PART.p);
+        bindT(0, pPair[pCur].p); gl.uniform1i(P_PART.u.uP, 0);
+        bindT(1, pPair[pCur].v); gl.uniform1i(P_PART.u.uV, 1);
+        bindT(2, pHome); gl.uniform1i(P_PART.u.uH, 2);
+        gl.uniform2f(P_PART.u.uRes, vw, vh);
+        gl.uniform2f(P_PART.u.uTexSize, PW, PH);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.bindVertexArray(emptyVAO);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, NP);
+        gl.bindVertexArray(null);
+        gl.disable(gl.BLEND);
+      }
 
       // — блум: яркое в четверть размера и размыть в две стороны дважды
       gl.bindFramebuffer(gl.FRAMEBUFFER, B1.fbo);
@@ -1298,7 +1550,7 @@ void main(){
         last = now;
         time += dt;
         if (needSize) { needSize = false; size(); }
-        if (W && F1) frame(dt, time);
+        if (W && SC) frame(dt, time);
       } catch (e) { stop(); grey(); return; }
       raf = requestAnimationFrame(loop);
     }
@@ -1308,7 +1560,7 @@ void main(){
         if (drawn) return;
         drawn = true;
         PageFx.fps = 0;
-        try { if (W && F1) frame(0.016, 4.2); } catch (e) { grey(); }
+        try { if (W && SC) frame(0.016, 4.2); } catch (e) { grey(); }
         return;
       }
       drawn = true;
@@ -1353,6 +1605,7 @@ void main(){
       }
     }
   } catch (err) {
+    try { console.warn('enginefx catch: ' + ((err && err.stack) || err)); } catch (e) {}
     grey();
   }
 })();
