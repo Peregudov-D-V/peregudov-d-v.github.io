@@ -13,6 +13,15 @@ home.debug	Debug	Отладка
 home.debug.engine	Engine	Движок
 home.debug.bg	Background	Фон
 home.debug.fps	fps	кадр/с
+home.debug.radius	Radius	Радиус
+home.debug.damage	Damage	Урон
+home.debug.hp	Resistance	Прочность
+home.debug.regen	Healing	Заживление
+home.debug.speed	Speed	Скорость
+home.debug.lift	Lift	Подъём
+home.debug.gravity	Gravity	Гравитация
+home.debug.core	Core	Ядро
+home.debug.reset	Defaults	По умолчанию
 home.chat.desc	Local AI on a home PC: chat with language models and image generation. The chat works while the PC is on.	Локальный ИИ на домашнем компьютере: чат с языковыми моделями и генерация картинок. Чат работает, пока включён ПК.
 home.admin	Admin	Админка
 home.admin.desc	Service part: system, logs, server commands and people. Shown to the administrator only.	Служебная часть: система, журналы, команды серверу и люди. Показывается только администратору.
