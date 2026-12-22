@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-i18n="home.title">Dmitry Peregudov — project page</title>
-<meta name="description" content="Personal project page of Dmitry Peregudov: local AI and Human Messenger and other projects.">
+<meta name="description" content="Personal project page of Dmitry Peregudov: a browser game engine, local AI and Human Messenger, and mini apps.">
 <meta name="theme-color" content="#101317">
 <script src="/ui/ui.js" data-i18n="strings.tsv"></script>
 <link rel="manifest" href="manifest.json">
@@ -77,7 +77,9 @@ h1{margin:0 0 4px;font-size:26px;letter-spacing:-.3px;line-height:1.25}
   color:inherit;background:var(--tile);border:1px solid var(--line2);border-radius:13px;
   transition:border-color .15s,transform .15s;-webkit-tap-highlight-color:transparent}
 .tile:hover,.tile:focus-visible{border-color:var(--line3);transform:translateY(-1px);outline:none}
+.tile .ic{position:relative;display:block;width:56px;height:56px}
 .tile img{width:56px;height:56px;border-radius:13px;display:block;object-fit:cover;background:var(--tileimg)}
+.tile .ic .dot{position:absolute;top:-3px;right:-3px}
 .tile span{font-size:12.5px;font-weight:600;line-height:1.25;text-align:center;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 a{color:var(--lnk)}
@@ -99,12 +101,11 @@ a{color:var(--lnk)}
 
   <p class="sec" data-i18n="home.sec.projects">Projects</p>
 
-  <div class="card" id="chatcard">
-    <div class="t"><span class="dot" id="dot"></span>AI and Human Messenger</div>
-    <div class="d" data-i18n="home.chat.desc">Local AI on a home PC: chat with language models and image generation. The chat works while the PC is on.</div>
-    <p class="state" id="state" data-i18n="home.state.checking">checking server…</p>
-    <button class="go" id="chatbtn" type="button" aria-disabled="true" disabled data-i18n="home.open.chat">Open chat</button>
-  </div>
+  <a class="card" id="enginecard" href="mini-apps/apps/game-engine/">
+    <div class="t" data-i18n="home.engine">Game engine</div>
+    <div class="d" data-i18n="home.engine.desc">A browser graphics engine written from scratch on WebGPU: real-time ray tracing in WGSL shaders, analytic shapes and polygonal models with a BVH tree, a frame-cost model that decides how to split the scene, and four render passes that make one picture. Runs on a phone and on a monitor — no install, one click.</div>
+    <span class="go" data-i18n="home.engine.open">Open engine</span>
+  </a>
 
   <div class="card" id="admincard" hidden>
     <div class="t"><span class="dot"></span><span data-i18n="home.admin">Admin</span></div>
@@ -114,7 +115,7 @@ a{color:var(--lnk)}
 
   <div class="card" id="appscard" hidden>
     <div class="t"><span class="dot"></span><span data-i18n="home.apps">Mini apps</span></div>
-    <div class="d" data-i18n="home.apps.desc">Small apps that run in the browser: no install, no server, no internet. The list comes from the mini-apps repository.</div>
+    <div class="d" data-i18n="home.apps.desc">Small apps that open right in the browser: no install, no extra software — just click the icon.</div>
     <div class="tiles" id="appstiles"></div>
   </div>
 
@@ -185,20 +186,22 @@ a{color:var(--lnk)}
   }
 
   // ---------- состояние сервера ----------
+  // Большой карточки чата на главной больше нет: чат стоит плиткой в ряду мини-приложений,
+  // а точка на его иконке показывает, отвечает ли домашний ПК (как и точка в кнопке аккаунта).
   function renderState() {
-    var dot = $('dot'), st = $('state'), btn = $('chatbtn'), card = $('chatcard');
     if (window.UI) UI.online(state.online);   // точка в кнопке аккаунта: сервер отвечает или нет
-    dot.className = 'dot ' + (state.online ? 'on' : 'off');
-    if (state.online) {
-      st.textContent = t("home.state.up", "server is online");
-      card.className = 'card';
-      btn.disabled = false; btn.removeAttribute('aria-disabled');
-    } else {
-      st.textContent = t("home.state.down", "server is not responding — turn on the PC («2. Server» window)");
-      card.className = 'card off';
-      btn.disabled = true; btn.setAttribute('aria-disabled', 'true');
-    }
+    var dot = $('chatdot'), tile = $('chattile');
+    if (dot) dot.className = 'dot ' + (state.online ? 'on' : 'off');
+    if (tile) tile.title = chatTitle();
     renderWho();
+  }
+
+  function chatTitle() {
+    return CHAT.label + ' — ' +
+      t("home.chat.desc", "Local AI on a home PC: chat with language models and image generation. The chat works while the PC is on.") +
+      ' · ' + (state.online
+        ? t("home.state.up", "server is online")
+        : t("home.state.down", "server is not responding — turn on the PC («2. Server» window)"));
   }
 
   function refresh() {
@@ -231,16 +234,6 @@ a{color:var(--lnk)}
       });
   }
 
-  $('chatbtn').addEventListener('click', function () {
-    if (!state.online) return;
-    enterChat(state.url);
-  });
-
-  // вход по личной ссылке, если её зачем-то открыли на главной: /<ключ>
-  $('chatcard').addEventListener('click', function (e) {
-    if (e.target === $('chatbtn')) e.stopPropagation();
-  });
-
   // ---------- установка как приложение ----------
   (function () {
     var box = $('inst'), btn = $('instbtn'), hint = $('insthint');
@@ -256,51 +249,81 @@ a{color:var(--lnk)}
     });
   })();
 
+  // ---------- мини-приложения: плитки с иконками ----------
+  // Список лежит в репозитории mini-apps (тот же домен — обычный fetch), иконки и адреса
+  // оттуда же. Чат живёт в своём репозитории, но стоит в этом же ряду — сразу за «Прямой комнатой».
+  var CHAT = { label: 'AI and Human Messenger', href: CHATPAGE, icon: CHATPAGE + 'icon.png', after: 'p2p' };
+
+  function makeTile(href, icon, label, title) {
+    var link = document.createElement('a');
+    link.className = 'tile';
+    link.href = href;
+    link.title = title || label;
+
+    var ic = document.createElement('span');
+    ic.className = 'ic';
+
+    var img = document.createElement('img');
+    img.src = icon;
+    img.alt = '';
+    img.width = 56;
+    img.height = 56;
+    img.loading = 'lazy';
+    img.onerror = function () { img.style.visibility = 'hidden'; };
+
+    var name = document.createElement('span');
+    name.textContent = label;
+
+    ic.appendChild(img);
+    link.appendChild(ic);
+    link.appendChild(name);
+    return link;
+  }
+
+  function renderApps(apps) {
+    var box = $('appscard'), tiles = $('appstiles');
+    if (!box || !tiles) return;
+    tiles.textContent = '';
+
+    var list = [];
+    apps.forEach(function (a) {
+      if (!a || !a.id || a.id === 'chat') return;
+      var path = a.path || ('apps/' + a.id + '/');
+      var tip = (a.nameRu && a.nameRu !== a.name ? a.nameRu + ' · ' + a.name : a.name) +
+                (a.descriptionRu ? ' — ' + a.descriptionRu : '');
+      var el = makeTile('mini-apps/' + path, 'mini-apps/' + (a.icon || (path + 'icon.png')), a.nameRu || a.name, tip);
+      el.setAttribute('data-id', a.id);
+      list.push(el);
+    });
+
+    // плитка чата: точка на иконке — отвечает ли домашний ПК
+    var chat = makeTile(CHAT.href, CHAT.icon, CHAT.label, chatTitle());
+    chat.id = 'chattile';
+    var dot = document.createElement('i');
+    dot.id = 'chatdot';
+    dot.className = 'dot ' + (state.online ? 'on' : 'off');
+    chat.querySelector('.ic').appendChild(dot);
+
+    var at = list.length;
+    list.forEach(function (el, i) { if (el.getAttribute('data-id') === CHAT.after) at = i + 1; });
+    list.splice(at, 0, chat);
+    list.forEach(function (el) { tiles.appendChild(el); });
+
+    box.removeAttribute('hidden');
+  }
+
+  if (window.fetch && $('appscard')) {
+    fetch('mini-apps/apps.json', { cache: 'no-cache' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (data) { renderApps((data && data.apps) || []); })
+      .catch(function () { renderApps([]); });   // списка нет — хотя бы чат остаётся в ряду
+  } else {
+    renderApps([]);
+  }
+
   renderState();
   refresh();
   setInterval(refresh, 30000);   // раз в полминуты проверяем сервер заново
-})();
-</script>
-
-<script>
-(function () {
-  'use strict';
-  // Мини-приложения: список лежит в репозитории mini-apps (тот же домен — обычный fetch),
-  // иконки и адреса оттуда же. Нет списка — блок просто не показываем.
-  var box = document.getElementById('appscard');
-  var tiles = document.getElementById('appstiles');
-  if (!box || !tiles || !window.fetch) return;
-
-  fetch('mini-apps/apps.json', { cache: 'no-cache' })
-    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(function (data) {
-      var apps = (data && data.apps) || [];
-      apps.forEach(function (a) {
-        var path = a.path || ('apps/' + a.id + '/');
-        var link = document.createElement('a');
-        link.className = 'tile';
-        link.href = 'mini-apps/' + path;
-        link.title = (a.nameRu ? a.nameRu + ' · ' + a.name : a.name) +
-                     (a.descriptionRu ? ' — ' + a.descriptionRu : '');
-
-        var img = document.createElement('img');
-        img.src = 'mini-apps/' + (a.icon || (path + 'icon.png'));
-        img.alt = '';
-        img.width = 56;
-        img.height = 56;
-        img.loading = 'lazy';
-        img.onerror = function () { img.style.visibility = 'hidden'; };
-
-        var name = document.createElement('span');
-        name.textContent = a.nameRu || a.name;
-
-        link.appendChild(img);
-        link.appendChild(name);
-        tiles.appendChild(link);
-      });
-      if (apps.length) box.removeAttribute('hidden');
-    })
-    .catch(function () { /* списка нет — оставляем блок скрытым */ });
 })();
 </script>
 </body>
