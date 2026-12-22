@@ -5,6 +5,25 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-engine-home-scene",
+   "date": "2026-12-22",
+   "area": "home",
+   "w": "big",
+   "title": "The engine card runs a home scene without wireframes and turns the camera by the phone tilt",
+   "titleRu": "Карточка движка показывает сцену для главной без каркасов и вращает камеру по наклону телефона",
+   "note": "The card now embeds a separate scene made for the front page (scene=home): the same composition as the test bench, but with no wireframes at all — the scene is marked plain, so the wire passes and the rasterizer are not built, the wire shaders are not even downloaded and no wire records are packed; still bodies are frozen (dynamic: 0) and only the four moving bodies keep their tree branches active. The embedded frame defaults to half resolution, no auto scale and a 75% core limit. On a phone the orientation sensor turns the camera around the scene: the page asks for the sensor on the first touch through GE.gyroAsk, because the iframe takes no pointer events, and the camera follows the tilt from the first reading with a dead zone and limits. The graphite page shader is no longer started on phones — the canvas stays hidden and the page keeps its plain background.",
+   "noteRu": "Карточка теперь вставляет отдельную сцену для главной (scene=home): та же композиция, что у стенда, но без каркасов вообще — у сцены флаг plain, поэтому проходы рёбер и растеризатор не собираются, шейдеры линий даже не скачиваются, а записи каркасов не кладутся в буфер; неподвижные тела заморожены (dynamic: 0), и активными остаются ветви только четырёх движущихся тел. У вставки по умолчанию половина разрешения, без авто-масштаба и ограничение ядра 75%. На телефоне датчик ориентации вращает камеру вокруг сцены: разрешение на датчик страница спрашивает при первом касании через GE.gyroAsk (рамка не получает указателя), а камера идёт за наклоном от первого отсчёта с мёртвой зоной и пределами. Фон-шейдер графита на телефонах больше не запускается — холст скрыт, остаётся обычный фон страницы.",
+   "depends": ["home-engine-stage"],
+   "files": [
+    {
+     "p": "peregudov-d-v.github.io/index.html",
+     "k": "edit",
+     "n": "engine card: home scene in the iframe, gyro permission on the first touch, page shader off on phones",
+     "nRu": "карточка движка: сцена для главной во вставке, разрешение гироскопа по первому касанию, фон-шейдер выключен на телефонах"
+    }
+   ]
+  },
+  {
    "id": "home-engine-stage",
    "date": "2026-12-22",
    "area": "home",
