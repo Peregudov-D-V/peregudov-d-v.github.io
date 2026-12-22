@@ -125,8 +125,8 @@ a{color:var(--lnk)}
   <p class="sec" data-i18n="home.sec.projects">Projects</p>
 
   <a class="card card-engine" id="enginecard" href="mini-apps/apps/game-engine/">
-    <!-- живой кадр движка на стенде: только сцена, 0.5 разрешения, без авто-масштаба (мини-приложение умеет ?embed=1) -->
-    <iframe class="escene" id="enginescene" src="mini-apps/apps/game-engine/?embed=1&amp;scene=demo&amp;scale=0.5&amp;auto=0" title="" tabindex="-1" aria-hidden="true" loading="lazy"></iframe>
+    <!-- живой кадр движка на сцене для главной: только сцена, 0.5 разрешения, без авто-масштаба (мини-приложение умеет ?embed=1) -->
+    <iframe class="escene" id="enginescene" src="mini-apps/apps/game-engine/?embed=1&amp;scene=home&amp;scale=0.5&amp;auto=0" title="" tabindex="-1" aria-hidden="true" loading="lazy"></iframe>
     <div class="etxt">
       <div class="t" data-i18n="home.engine">Game engine</div>
       <div class="d" data-i18n="home.engine.desc">A browser graphics engine written from scratch on WebGPU: real-time ray tracing in WGSL shaders, analytic shapes and polygonal models with a BVH tree, a frame-cost model that decides how to split the scene, and four render passes that make one picture. Runs on a phone and on a monitor — no install, one click.</div>
@@ -177,6 +177,24 @@ a{color:var(--lnk)}
   function lsd(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
   var state = { url: '', online: false };
+
+  // ---------- гироскоп в карточке движка ----------
+  // У вставки pointer-events: none — касаний она не получает, а iOS спрашивает
+  // разрешение на датчик ориентации только по жесту. Поэтому первое касание
+  // страницы (в том числе начало прокрутки) просит разрешение у вставки.
+  var gyroAsked = false;
+  function askGyro() {
+    if (gyroAsked) return;
+    try {
+      var f = document.getElementById('enginescene');
+      var w = f && f.contentWindow;
+      if (w && w.GE && typeof w.GE.gyroAsk === 'function') {
+        gyroAsked = !!w.GE.gyroAsk();
+      }
+    } catch (e) { gyroAsked = true; }
+  }
+  document.addEventListener('pointerdown', askGyro, { passive: true });
+  document.addEventListener('touchstart', askGyro, { passive: true });
 
   // ---------- адрес сервера: status.json в этом же репозитории ----------
   var REPO = 'Peregudov-D-V/peregudov-d-v.github.io';
@@ -369,6 +387,18 @@ a{color:var(--lnk)}
   if (!cv || !cv.getContext) return;
 
   function grey() { try { cv.style.display = 'none'; } catch (e) {} }
+
+  // На телефоне фон-шейдер не запускаем: там видеоядро одно и на кадр движка,
+  // и на этот холст, а графит с блумом — семь проходов на каждый пиксель экрана.
+  // Условие — сенсорный ввод с небольшим экраном или мобильный браузер.
+  var phone = false;
+  try {
+    var coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+    var shortSide = Math.min(screen.width || 0, screen.height || 0);
+    phone = (coarse && shortSide > 0 && shortSide <= 900) ||
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  } catch (e) {}
+  if (phone) { grey(); return; }
 
   var gl = null;
   try {
