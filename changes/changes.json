@@ -5,6 +5,31 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-engine-load-gyro",
+   "date": "2026-12-22",
+   "area": "home",
+   "w": "big",
+   "title": "The home page listens to the tilt sensor itself and feeds the card; a loading cover and a retry on failure",
+   "titleRu": "Главная сама слушает датчик наклона и кормит им карточку; заглушка на загрузку и повтор при отказе",
+   "note": "The tilt camera in the card did not work on phones because the orientation sensor was requested and listened to inside the iframe: iOS only grants it from a gesture in the top document, and child frames are not guaranteed events. Now the home page itself asks for permission on the first touch, listens to deviceorientation and forwards beta/gamma into the engine via GE.gyroFeed. While the engine compiles its shaders the card is covered by a gentle cover with a spinner and the text “Starting the engine…”, which fades out when the engine reports the first frame in the final path (GE.view.status). If the engine fails, or does not answer within 25 seconds, the cover turns into “The engine did not start” with a Try again button: it reloads the frame with a fresh v tag and does not follow the card link. After the engine is ready the status is checked every 2 seconds, so a later failure brings the message back and a self-restart hides it again.",
+   "noteRu": "Камера по наклону в карточке не работала на телефонах, потому что датчик ориентации спрашивали и слушали внутри рамки: iOS даёт разрешение только по жесту в верхнем документе, а дочерним рамкам события не гарантированы. Теперь датчик слушает сама главная: по первому касанию спрашивает разрешение, принимает deviceorientation и передаёт beta/gamma в движок через GE.gyroFeed. Пока движок собирает шейдеры, карточка закрыта мягкой заглушкой с крутилкой и надписью «Запуск движка…»; она гаснет, когда движок сообщает, что первый кадр пошёл финальным путём (GE.view.status). Если движок упал или не ответил за 25 секунд, заглушка сменяется на «Движок не запустился» с кнопкой «Повторить»: она перезагружает рамку с новой меткой v и не уводит по ссылке карточки. После готовности состояние проверяется раз в 2 секунды — поздний сбой возвращает надпись, а самоперезапуск снова её прячет.",
+   "depends": ["home-scene-own"],
+   "files": [
+    {
+     "p": "peregudov-d-v.github.io/index.html",
+     "k": "edit",
+     "n": "top-document tilt sensor forwarded via GE.gyroFeed; loading cover and retry on failure",
+     "nRu": "датчик наклона в верхнем документе передаёт отсчёты через GE.gyroFeed; заглушка загрузки и повтор при отказе"
+    },
+    {
+     "p": "peregudov-d-v.github.io/strings.tsv",
+     "k": "edit",
+     "n": "strings for engine loading, failure and retry",
+     "nRu": "надписи загрузки движка, отказа и повтора"
+    }
+   ]
+  },
+  {
    "id": "home-scene-own",
    "date": "2026-12-22",
    "area": "home",
