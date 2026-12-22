@@ -5,6 +5,21 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-fx-blast-core-debug",
+   "date": "2026-12-23",
+   "area": "home",
+   "w": "small",
+   "title": "Background: dense shard cover, guaranteed blast core, explosion parameters in the debug panel with a Defaults button",
+   "titleRu": "Фон: плотный слой чешуек, гарантированное ядро взрыва, параметры взрыва в отладке с кнопкой «По умолчанию»",
+   "note": "Why the centre looked empty: shards were too rare (16384 per page, one per ~95 px²), so few of them fell into the tiny centre and the visible ring dominated. Now there are 256x256 = 65536 particles, roughly one per 5 px cell, matching the crack web; 60 fps holds. The blast core (inner 30% of the radius, configurable) now always detaches a shard regardless of its resistance; farther out resistance decides, so the blast is full in the centre and ragged towards the radius, with the excess damage still converted into fly-off force. The corner debug panel got number fields for radius, damage, resistance min/max, healing, speed, lift, gravity and core, plus a Defaults button; PageFx.params/defaults and PageFx.readState() for checks.",
+   "noteRu": "Почему центр выглядел пустым: чешуек было слишком мало (16384 на страницу, одна на ~95 px²), вкрошечный центр попадало мало, и визуально доминировало кольцо. Теперь частиц 256×256 = 65536, примерно одна на клетку 5 px в тон сетке трещин; 60 fps держится. Ядро взрыва (внутренние 30% радиуса, настраивается) теперь всегда отрывает чешуйку независимо от её прочности; дальше решает прочность — взрыв плотный в центре и рваный к радиусу, избыток урона по-прежнему превращается в силу отлёта. В отладке в углу появились числовые поля для радиуса, урона, прочности min/max, заживления, скорости, подъёма, гравитации и ядра, а также кнопка «По умолчанию»; для проверок — PageFx.params/defaults и PageFx.readState().",
+   "depends": ["home-fx-charcoal-hp"],
+   "files": [
+    { "p": "index.html", "k": "edit", "n": "65536 particles, guaranteed blast core, explosion parameters as uniforms, debug inputs and Defaults button", "nRu": "65536 частиц, гарантированное ядро взрыва, параметры взрыва в uniform-ах, поля отладки и кнопка «По умолчанию»" },
+    { "p": "strings.tsv", "k": "edit", "n": "labels for the background debug fields", "nRu": "надписи полей отладки фона" }
+   ]
+  },
+  {
    "id": "home-fx-charcoal-hp",
    "date": "2026-12-23",
    "area": "home",
