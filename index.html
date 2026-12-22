@@ -97,6 +97,20 @@ html[data-theme="light"] .pfx{opacity:.24}
   border:0;pointer-events:none;background:transparent}
 .card-engine::after{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;
   background:linear-gradient(90deg,rgba(6,8,12,.86) 0%,rgba(6,8,12,.66) 44%,rgba(6,8,12,.2) 74%,rgba(6,8,12,0) 100%)}
+/* заглушка карточки: пока движок собирает шейдеры; ушла — гаснет */
+.card-engine .eload{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:10px;
+  background:rgba(8,11,16,.5);color:var(--eng-tx2);font-size:13px;pointer-events:none;
+  opacity:1;transition:opacity .4s ease;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.card-engine .eload.off{opacity:0;visibility:hidden}
+.card-engine .eload .spin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.22);
+  border-top-color:var(--eng-tx);animation:espin .8s linear infinite}
+@keyframes espin{to{transform:rotate(360deg)}}
+.card-engine .eload.fail{background:rgba(8,11,16,.68);flex-wrap:wrap;padding:0 16px;text-align:center}
+.card-engine .eload.fail .spin{display:none}
+.card-engine .eretry{pointer-events:auto;padding:7px 13px;border-radius:9px;border:1px solid var(--eng-line2);
+  background:rgba(16,20,28,.85);color:var(--eng-tx);font:inherit;font-size:12.5px;cursor:pointer}
+.card-engine .eretry:hover{background:rgba(28,36,50,.95)}
+.card-engine .eretry[hidden]{display:none}
 .card-engine .etxt{position:relative;z-index:1;display:block}
 .card-engine .t{font-size:20px;letter-spacing:-.3px;margin-bottom:7px;text-shadow:0 1px 14px rgba(0,0,0,.65)}
 .card-engine .d{color:var(--eng-tx2);max-width:54ch;margin-bottom:13px;text-shadow:0 1px 10px rgba(0,0,0,.55)}
@@ -140,6 +154,12 @@ a{color:var(--lnk)}
     <!-- живой кадр движка: сцена и её настройки лежат на главной (home-scene.js),
          движок подключает её адресом sceneSrc (мини-приложение умеет ?embed=1) -->
     <iframe class="escene" id="enginescene" src="mini-apps/apps/game-engine/?embed=1&amp;scene=home&amp;sceneSrc=%2Fhome-scene.js" title="" tabindex="-1" aria-hidden="true" loading="lazy"></iframe>
+    <!-- заглушка на время сборки шейдеров (гаснет, когда движок отдал первый кадр) -->
+    <div class="eload" id="engineload" role="status">
+      <span class="spin" aria-hidden="true"></span>
+      <span id="engineloadtxt" data-i18n="home.engine.loading">Starting the engine…</span>
+      <button class="eretry" id="engineretry" type="button" data-i18n="home.engine.retry" hidden>Try again</button>
+    </div>
     <div class="etxt">
       <div class="t" data-i18n="home.engine">Game engine</div>
       <div class="d" data-i18n="home.engine.desc">A browser graphics engine written from scratch on WebGPU: real-time ray tracing in WGSL shaders, analytic shapes and polygonal models with a BVH tree, a frame-cost model that decides how to split the scene, and four render passes that make one picture. Runs on a phone and on a monitor — no install, one click.</div>
@@ -206,22 +226,103 @@ a{color:var(--lnk)}
   var state = { url: '', online: false };
 
   // ---------- гироскоп в карточке движка ----------
-  // У вставки pointer-events: none — касаний она не получает, а iOS спрашивает
-  // разрешение на датчик ориентации только по жесту. Поэтому первое касание
-  // страницы (в том числе начало прокрутки) просит разрешение у вставки.
-  var gyroAsked = false;
-  function askGyro() {
-    if (gyroAsked) return;
+  // Датчик ориентации слушает сама главная (верхний документ): здесь разрешение
+  // спрашивает iOS по первому касанию, здесь же события приходят надёжно на iOS
+  // и Android (дочерней рамке они не гарантированы). Отсчёты уходят в движок через
+  // GE.gyroFeed(beta, gamma) — нейтраль, мёртвая зона и пределы там же.
+  var gyroStarted = false;
+  function gyroForward(e) {
     try {
-      var f = document.getElementById('enginescene');
-      var w = f && f.contentWindow;
-      if (w && w.GE && typeof w.GE.gyroAsk === 'function') {
-        gyroAsked = !!w.GE.gyroAsk();
+      var f = $('enginescene'), w = f && f.contentWindow;
+      if (w && w.GE && typeof w.GE.gyroFeed === 'function') w.GE.gyroFeed(e.beta, e.gamma);
+    } catch (err) {}
+  }
+  function gyroListen() {
+    if (gyroStarted === 'on') return;
+    gyroStarted = 'on';
+    window.addEventListener('deviceorientation', gyroForward, { passive: true });
+  }
+  function askGyro() {
+    if (gyroStarted) return;
+    try {
+      if (typeof DeviceOrientationEvent === 'undefined') { gyroStarted = 'no'; return; }
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        gyroStarted = 'asked';   // спросили один раз, повторно не надоедаем
+        DeviceOrientationEvent.requestPermission().then(function (res) {
+          if (res === 'granted') gyroListen();
+        }, function () {});
+      } else {
+        gyroListen();            // Android и остальные: разрешение не нужно
       }
-    } catch (e) { gyroAsked = true; }
+    } catch (err) {}
   }
   document.addEventListener('pointerdown', askGyro, { passive: true });
   document.addEventListener('touchstart', askGyro, { passive: true });
+
+  // ---------- движок в карточке: заглушка, пока собираются шейдеры, и на случай отказа ----------
+  // Заглушка лежит поверх карточки и не ловит указатель; когда движок сообщает
+  // GE.view.status() { ready: true }, она гаснет. Если он упал (failed) или не
+  // ответил за 25 с — надпись меняется на «не запустился» и появляется «Повторить»:
+  // кнопка перезапускает рамку с меткой v (клик дальше по карточке не идёт).
+  var loadBox = $('engineload'), loadTxt = $('engineloadtxt'), loadRetry = $('engineretry');
+  var loadT0 = 0, loadPoll = 0, loadState = '';
+  function engineStatus() {
+    try {
+      var f = $('enginescene'), w = f && f.contentWindow;
+      var st = w && w.GE && w.GE.view && w.GE.view.status ? w.GE.view.status() : null;
+      return st || null;
+    } catch (err) { return null; }
+  }
+  function loadShow() {
+    loadBox.className = 'eload';
+    if (loadTxt) loadTxt.textContent = t('home.engine.loading', 'Starting the engine…');
+    if (loadRetry) loadRetry.hidden = true;
+    loadState = 'loading';
+  }
+  function loadDone() {
+    if (loadState === 'ready') return;
+    loadBox.className = 'eload off';
+    loadState = 'ready';
+    // после готовности изредка поглядываем: если движок упадёт позже (потеря
+    // устройства, зависание), заглушка с надписью и «Повторить» вернётся сама,
+    // а если он сам перезапустится — снова погаснет
+    if (loadPoll) clearInterval(loadPoll);
+    loadPoll = setInterval(loadCheck, 2000);
+  }
+  function loadFail() {
+    if (loadState === 'fail') return;
+    loadBox.className = 'eload fail';
+    if (loadTxt) loadTxt.textContent = t('home.engine.failed', 'The engine did not start');
+    if (loadRetry) loadRetry.hidden = false;
+    loadState = 'fail';
+  }
+  function loadCheck() {
+    var st = engineStatus();
+    if (st) {
+      if (st.failed) { loadFail(); return; }
+      if (st.ready) { loadDone(); return; }
+    }
+    if (loadState !== 'ready' && Date.now() - loadT0 > 25000) loadFail();
+  }
+  function loadStart() {
+    loadShow();
+    loadT0 = Date.now();
+    if (loadPoll) clearInterval(loadPoll);
+    loadPoll = setInterval(loadCheck, 200);
+  }
+  if (loadBox) {
+    loadStart();
+    if (loadRetry) loadRetry.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var f = $('enginescene');
+      if (f) {
+        var src = f.getAttribute('src').replace(/[?&]v=\d+/, '');
+        f.setAttribute('src', src + (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Date.now());
+      }
+      loadStart();
+    });
+  }
 
   // ---------- отладка в углу: список с fps движка и фона ----------
   // Кнопка-значок в углу; по нажатию — список из двух строк: кадры в секунду
