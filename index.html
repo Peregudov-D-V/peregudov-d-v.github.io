@@ -105,6 +105,18 @@ html[data-theme="light"] .pfx{opacity:.24}
   padding:3px 9px;border-radius:999px;color:var(--eng-tx2);background:rgba(10,14,20,.55);
   border:1px solid rgba(255,255,255,.12)}
 a{color:var(--lnk)}
+/* значок отладки в углу экрана: круглая кнопка и список под ней */
+.dbgbtn{position:fixed;right:14px;bottom:14px;z-index:30;width:36px;height:36px;padding:0;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;background:var(--tile);color:var(--tx2);
+  border:1px solid var(--line2);cursor:pointer;opacity:.72;box-shadow:0 2px 10px rgba(0,0,0,.18);
+  -webkit-tap-highlight-color:transparent}
+.dbgbtn:hover,.dbgbtn:focus-visible,.dbgbtn[aria-expanded="true"]{opacity:1;color:var(--tx);border-color:var(--line3);outline:none}
+.dbglist{position:fixed;right:14px;bottom:58px;z-index:30;min-width:188px;padding:9px 12px;border-radius:12px;
+  background:var(--tile);border:1px solid var(--line2);box-shadow:0 8px 24px rgba(0,0,0,.22);
+  font-size:13px;color:var(--tx2)}
+.dbglist[hidden]{display:none}
+.dbglist .row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:3px 0}
+.dbglist b{color:var(--tx);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (max-width:560px){.top{flex-wrap:wrap}.top .l{flex:1 1 100%}.who{width:100%;justify-content:flex-start}}
 </style>
 </head>
@@ -125,8 +137,9 @@ a{color:var(--lnk)}
   <p class="sec" data-i18n="home.sec.projects">Projects</p>
 
   <a class="card card-engine" id="enginecard" href="mini-apps/apps/game-engine/">
-    <!-- живой кадр движка на сцене для главной: только сцена, 0.5 разрешения, без авто-масштаба (мини-приложение умеет ?embed=1) -->
-    <iframe class="escene" id="enginescene" src="mini-apps/apps/game-engine/?embed=1&amp;scene=home&amp;scale=0.5&amp;auto=0" title="" tabindex="-1" aria-hidden="true" loading="lazy"></iframe>
+    <!-- живой кадр движка: сцена и её настройки лежат на главной (home-scene.js),
+         движок подключает её адресом sceneSrc (мини-приложение умеет ?embed=1) -->
+    <iframe class="escene" id="enginescene" src="mini-apps/apps/game-engine/?embed=1&amp;scene=home&amp;sceneSrc=%2Fhome-scene.js" title="" tabindex="-1" aria-hidden="true" loading="lazy"></iframe>
     <div class="etxt">
       <div class="t" data-i18n="home.engine">Game engine</div>
       <div class="d" data-i18n="home.engine.desc">A browser graphics engine written from scratch on WebGPU: real-time ray tracing in WGSL shaders, analytic shapes and polygonal models with a BVH tree, a frame-cost model that decides how to split the scene, and four render passes that make one picture. Runs on a phone and on a monitor — no install, one click.</div>
@@ -157,6 +170,20 @@ a{color:var(--lnk)}
 
   <!-- подвал сайта: GitHub, вход или аккаунт, авторство — рисует /ui/ui.js -->
   <div data-ui="foot"></div>
+</div>
+
+<!-- отладка в углу: при нажатии — список с fps движка и фона -->
+<button class="dbgbtn" id="dbgbtn" type="button" aria-expanded="false" aria-controls="dbglist"
+  data-i18n-title="home.debug" data-i18n-aria="home.debug" title="Debug" aria-label="Debug">
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"
+    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 9h8v5a4 4 0 0 1-8 0V9z"/><path d="M9.5 9V7a2.5 2.5 0 0 1 5 0v2"/>
+    <path d="M4 12h4M16 12h4M4 17l3.6-1.4M20 17l-3.6-1.4M5.5 7l3 1.6M18.5 7l-3 1.6"/>
+  </svg>
+</button>
+<div class="dbglist" id="dbglist" hidden>
+  <div class="row"><span data-i18n="home.debug.engine">Engine</span><b id="dbgfpsE">—</b></div>
+  <div class="row"><span data-i18n="home.debug.bg">Background</span><b id="dbgfpsB">—</b></div>
 </div>
 
 <script>
@@ -195,6 +222,46 @@ a{color:var(--lnk)}
   }
   document.addEventListener('pointerdown', askGyro, { passive: true });
   document.addEventListener('touchstart', askGyro, { passive: true });
+
+  // ---------- отладка в углу: список с fps движка и фона ----------
+  // Кнопка-значок в углу; по нажатию — список из двух строк: кадры в секунду
+  // у движка (он сам их считает, GE.view.stats) и у фона страницы (PageFx.fps
+  // из шейдера графита). Пока список открыт, цифры обновляются дважды в секунду;
+  // не идёт (телефон, нет WebGPU, карточка вне экрана) — прочерк.
+  var dbgBtn = $('dbgbtn'), dbgList = $('dbglist');
+  var dbgE = $('dbgfpsE'), dbgB = $('dbgfpsB'), dbgTimer = 0;
+  function dbgFpsText(v) {
+    if (!(v > 0) || !isFinite(v)) return '—';
+    var fps = (typeof t === 'function') ? t('home.debug.fps', 'fps') : 'fps';
+    return Math.round(v) + ' ' + fps;
+  }
+  function engineFps() {
+    try {
+      var f = $('enginescene'), w = f && f.contentWindow;
+      var s = w && w.GE && w.GE.view && w.GE.view.stats ? w.GE.view.stats() : null;
+      return s && s.fps > 0 ? s.fps : 0;
+    } catch (e) { return 0; }
+  }
+  function pageFxFps() {
+    try { return (window.PageFx && window.PageFx.fps) || 0; } catch (e) { return 0; }
+  }
+  function dbgUpdate() {
+    if (dbgE) dbgE.textContent = dbgFpsText(engineFps());
+    if (dbgB) dbgB.textContent = dbgFpsText(pageFxFps());
+  }
+  function dbgToggle() {
+    var open = dbgList.hidden;
+    dbgList.hidden = !open;
+    dbgBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      dbgUpdate();
+      if (!dbgTimer) dbgTimer = setInterval(dbgUpdate, 500);
+    } else if (dbgTimer) {
+      clearInterval(dbgTimer);
+      dbgTimer = 0;
+    }
+  }
+  if (dbgBtn && dbgList) dbgBtn.addEventListener('click', dbgToggle);
 
   // ---------- адрес сервера: status.json в этом же репозитории ----------
   var REPO = 'Peregudov-D-V/peregudov-d-v.github.io';
@@ -377,6 +444,8 @@ a{color:var(--lnk)}
   'use strict';
 
   // ===== фон всей страницы: WebGL2, два слоя и блум =====
+  // Счётчик кадров для отладки в углу: PageFx.fps обновляется раз в полсекунды
+  var PageFx = window.PageFx = { fps: 0 };
   // Верхний слой — графит, нижний — энергия, которая светится под ним.
   // Пока мышь двигается, она прожигает графит, а от неё бьют молнии: чем быстрее
   // движение, тем шире ожог, длиннее и толще молнии. Сорванный графит разлетается
@@ -932,11 +1001,15 @@ void main(){
 
     // -------------------------------------------------------------- цикл и паузы
     var raf = 0, last = 0, time = 0, running = false, needSize = true, drawn = false;
+    var fCount = 0, fAt = 0;
 
     function loop(now) {
       raf = 0;
       if (!running) return;
       try {
+        if (!fAt) fAt = now;
+        fCount += 1;
+        if (now - fAt >= 500) { PageFx.fps = fCount * 1000 / (now - fAt); fCount = 0; fAt = now; }
         var dt = last ? Math.min(0.05, Math.max(0.001, (now - last) / 1000)) : 0.016;
         last = now;
         time += dt;
@@ -950,14 +1023,15 @@ void main(){
       if (reduced) {
         if (drawn) return;
         drawn = true;
+        PageFx.fps = 0;
         try { if (W && F1) frame(0.016, 4.2); } catch (e) { grey(); }
         return;
       }
       drawn = true;
-      running = true; last = 0;
+      running = true; last = 0; fCount = 0; fAt = 0;
       raf = requestAnimationFrame(loop);
     }
-    function stop() { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
+    function stop() { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; PageFx.fps = 0; fCount = 0; fAt = 0; }
 
     function updateRun() {
       var want = !document.hidden && !!gl;
