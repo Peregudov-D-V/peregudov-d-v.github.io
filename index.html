@@ -654,8 +654,10 @@ void main(){
   var FS_CMP = `#version 300 es
 precision highp float;
 uniform sampler2D uField;
+uniform sampler2D uMask;
 uniform vec2 uRes;
 uniform float uTime;
+uniform float uScroll;
 in vec2 vUv;
 out vec4 o;
 ${NOISE}
@@ -664,17 +666,32 @@ void main(){
   vec2 uv = vUv;
   float aspect = uRes.x / uRes.y;
   vec2 sc = vec2(aspect, 1.0);
-  vec2 p = uv * sc;                               // по высоте 0..1, по ширине 0..aspect
+  vec2 ps = uv * sc;                              // экран: по высоте 0..1, по ширине 0..aspect
+  vec2 p = vec2(ps.x, ps.y - uScroll);            // графит привязан к странице: смещение пришло из JavaScript
+  vec2 pe = vec2(ps.x, ps.y - uScroll * 0.82);    // нижний слой (энергия) отстаёт — так видна глубина
 
   vec4 F = texture(uField, uv);
   float dmg = F.r, heat = F.g, bolt = F.b, fresh = F.a;
 
+  // ---- маска объектов страницы (текст, непрозрачные блоки, края экрана слева и справа)
+  // Белое — содержимое: графит по маске снимается, а по границе загорается венчик.
+  float m0 = texture(uMask, uv).r;
+  vec2 mp = vec2(2.4 / uRes.x, 2.4 / uRes.y);
+  vec2 hp = vec2(6.5 / uRes.x, 6.5 / uRes.y);
+  float mb = (m0 + texture(uMask, uv + vec2(mp.x, 0.0)).r + texture(uMask, uv - vec2(mp.x, 0.0)).r
+                 + texture(uMask, uv + vec2(0.0, mp.y)).r + texture(uMask, uv - vec2(0.0, mp.y)).r) * 0.2;
+  float mh = (texture(uMask, uv + vec2(hp.x, hp.y)).r + texture(uMask, uv + vec2(-hp.x, hp.y)).r
+            + texture(uMask, uv + vec2(hp.x, -hp.y)).r + texture(uMask, uv + vec2(-hp.x, -hp.y)).r) * 0.25;
+  float mk = max(mb, mh * 0.88);
+  float mcut = smoothstep(0.16, 0.60, mk);        // 1 — графит снят вокруг объекта
+  float mrim = smoothstep(0.02, 0.28, mk) * (1.0 - smoothstep(0.55, 0.95, mk)); // светящийся венчик по краю
+
   // ---- рваный край воронки
-  float wob = fbm4(p * 4.6 + vec2(0.0, uTime * 0.05)) - 0.5;
-  float crumb = vnoise(p * 44.0 + 3.7) - 0.5;
+  float wob = fbm4(ps * 4.6 + vec2(0.0, uTime * 0.05)) - 0.5;
+  float crumb = vnoise(ps * 44.0 + 3.7) - 0.5;
   float edge = dmg + wob * 0.36 + crumb * 0.09;
   float hole = smoothstep(0.47, 0.53, edge);      // 1 — графита нет
-  float solid = 1.0 - hole;
+  float solid = (1.0 - hole) * (1.0 - mcut * 0.94);
   float char = smoothstep(0.26, 0.50, edge) * solid;
 
   // ---- верхний слой: графит
@@ -698,7 +715,7 @@ void main(){
   gr = mix(gr, gr * 0.30 + vec3(0.040, 0.024, 0.016), char * 0.9);
 
   // ---- нижний слой: энергия под графитом
-  vec2 q = p * 2.0 + vec2(0.0, -uTime * 0.10);
+  vec2 q = pe * 2.0 + vec2(0.0, -uTime * 0.10);
   vec2 wq = vec2(fbm3(q + uTime * 0.06), fbm3(q + vec2(5.2, 1.3) - uTime * 0.05));
   float pl = fbm4(q + wq * 1.7);
   float rid = abs(fbm3(q * 1.9 + wq * 2.5) - 0.5) * 2.0;
@@ -710,7 +727,7 @@ void main(){
   en += eHot * rid * 0.52;
   en *= 0.58 + 0.58 * (0.75 + 0.25 * sin(uTime * 1.15 + pl * 7.0));
   en *= 0.86 + 0.62 * heat;
-  float ep = vnoise(p * 58.0 + vec2(uTime * 0.35, -uTime * 0.62));
+  float ep = vnoise(pe * 58.0 + vec2(uTime * 0.35, -uTime * 0.62));
   en += eHot * smoothstep(0.88, 1.0, ep) * 0.70;
 
   // ---- молнии: тонкая яркая нить и ореол
@@ -749,6 +766,8 @@ void main(){
 
   // ---- сборка
   vec3 col = mix(en, gr, solid);
+  col += vec3(0.36, 0.70, 1.0) * mrim * 0.55;     // венчик вокруг объектов и краёв
+  col *= 1.0 + mcut * 0.22;                       // под снятым графитом энергия ярче
   float rim = exp(-pow((edge - 0.50) * 22.0, 2.0));
   vec3 ember = mix(vec3(1.0, 0.46, 0.13), vec3(0.80, 0.94, 1.0), smoothstep(0.30, 0.95, heat) * 0.6);
   col += ember * rim * (0.30 + 1.0 * heat);
@@ -846,11 +865,171 @@ void main(){
 
     var P_SPLAT = mkProg(VS_SPLAT, FS_SPLAT, []);
     var P_UPD = mkProg(VS_FULL, FS_UPD, ['uPrev', 'uSpl', 'uDt']);
-    var P_CMP = mkProg(VS_FULL, FS_CMP, ['uField', 'uRes', 'uTime']);
+    var P_CMP = mkProg(VS_FULL, FS_CMP, ['uField', 'uMask', 'uRes', 'uTime', 'uScroll']);
     var P_BRT = mkProg(VS_FULL, FS_BRT, ['uTex', 'uPx']);
     var P_BLR = mkProg(VS_FULL, FS_BLR, ['uTex', 'uDir']);
     var P_FIN = mkProg(VS_FULL, FS_FIN, ['uScene', 'uBloom', 'uRes', 'uTime']);
     if (!P_SPLAT || !P_UPD || !P_CMP || !P_BRT || !P_BLR || !P_FIN) { grey(); return; }
+
+    // -------------------------------------------------------------- маска объектов страницы
+    // Белые пятна = непрозрачные места: строки текста (настоящими буквами), блоки с фоном
+    // (карточки, кнопки, плитки, значки, рамка движка) и край экрана слева и справа
+    // (верх и низ не берём). Маска лежит в экранных координатах и пересобирается
+    // при прокрутке и правках страницы; шейдер снимает по ней графит и рисует венчик.
+    var maskTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, maskTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+    gl.bindTexture(gl.TEXTURE_2D, null);
+
+    var mcv = document.createElement('canvas');
+    var mctx = mcv.getContext('2d');
+    PageFx.mask = mcv;   // для отладки: видно, что попало в маску
+    var MW = 0, MH = 0, maskItems = null, maskDirty = true, maskRaf = 0, maskReady = false;
+
+    function maskResize() {
+      var vw = Math.max(2, document.documentElement.clientWidth || window.innerWidth || 2);
+      var vh = Math.max(2, window.innerHeight || 2);
+      var k = Math.min(1, 640 / Math.max(vw, vh));
+      var w = Math.max(16, Math.round(vw * k)), h = Math.max(16, Math.round(vh * k));
+      if (w === MW && h === MH) return;
+      MW = w; MH = h; mcv.width = w; mcv.height = h;
+      maskDirty = true;
+    }
+
+    function maskCollect() {
+      maskItems = { els: [], texts: [] };
+      var root = document.querySelector('.wrap');
+      if (!root) return;
+      // текст: узлы дерева, их шрифт и превращение регистра
+      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+      var n;
+      while ((n = walker.nextNode())) {
+        var raw = n.nodeValue;
+        if (!raw || !raw.trim()) continue;
+        var pe = n.parentElement;
+        if (!pe) continue;
+        var cs = null;
+        try { cs = getComputedStyle(pe); } catch (e) {}
+        if (!cs || cs.display === 'none' || cs.visibility === 'hidden') continue;
+        var fs = parseFloat(cs.fontSize) || 14;
+        var font = (cs.fontStyle && cs.fontStyle !== 'normal' ? cs.fontStyle + ' ' : '') +
+                   (cs.fontWeight || '400') + ' ' + fs + 'px ' + (cs.fontFamily || 'sans-serif');
+        var tt = cs.textTransform, txt = raw;
+        if (tt === 'uppercase') txt = raw.toUpperCase();
+        else if (tt === 'lowercase') txt = raw.toLowerCase();
+        else if (tt === 'capitalize') txt = raw.replace(/\b([a-z\u0430-\u044f\u0451])/g, function (c) { return c.toUpperCase(); });
+        var rng = document.createRange();
+        rng.selectNodeContents(n);
+        maskItems.texts.push({ rng: rng, txt: txt, font: font, fs: fs });
+      }
+      // непрозрачные блоки: фон с альфой, картинки, кнопки, рамки, значки
+      var els = root.querySelectorAll('*');
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        var cs2 = null;
+        try { cs2 = getComputedStyle(el); } catch (e) {}
+        if (!cs2 || cs2.display === 'none' || cs2.visibility === 'hidden') continue;
+        if (parseFloat(cs2.opacity) < 0.05) continue;
+        var alpha = 0;
+        var mm = (cs2.backgroundColor || '').match(/rgba?\(([^)]+)\)/);
+        if (mm) { var parts = mm[1].split(','); alpha = parts.length > 3 ? parseFloat(parts[3]) : 1; }
+        var solid = alpha > 0.05 || /^(IMG|CANVAS|SVG|IFRAME|VIDEO|INPUT|BUTTON|PICTURE)$/i.test(el.tagName);
+        if (!solid) continue;
+        var rad = parseFloat(cs2.borderTopLeftRadius) || 0;
+        maskItems.els.push({ el: el, rad: rad });
+      }
+      // значки отладки стоят вне .wrap
+      var extra = document.querySelectorAll('.dbgbtn, .dbglist');
+      for (var j = 0; j < extra.length; j++) {
+        if (extra[j].hidden) continue;
+        maskItems.els.push({ el: extra[j], rad: 999 });
+      }
+    }
+
+    function maskRound(ctx, x, y, w, h, r) {
+      r = Math.min(r, w * 0.5, h * 0.5);
+      if (r <= 0.5) { ctx.fillRect(x, y, w, h); return; }
+      ctx.beginPath();
+      ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+      ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+      ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+      ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r);
+      ctx.closePath(); ctx.fill();
+    }
+
+    function maskDraw() {
+      if (!mctx || !MW || !MH || !maskItems) return false;
+      var vw = document.documentElement.clientWidth || window.innerWidth || 1;
+      var vh = window.innerHeight || 1;
+      var ctx = mctx;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, MW, MH);
+      ctx.setTransform(MW / vw, 0, 0, MH / vh, 0, 0);   // рисуем в координатах страницы (CSS px)
+      ctx.fillStyle = '#fff';
+      ctx.globalAlpha = 1;
+      // край экрана: слева и справа, верх и низ не трогаем
+      var ew = Math.max(14, Math.min(38, vw * 0.02));
+      ctx.fillRect(0, 0, ew, vh);
+      ctx.fillRect(vw - ew, 0, ew, vh);
+      var i, r;
+      for (i = 0; i < maskItems.els.length; i++) {
+        var it = maskItems.els[i];
+        try { r = it.el.getBoundingClientRect(); } catch (e) { continue; }
+        if (r.width < 1 || r.height < 1) continue;
+        if (r.right < 0 || r.bottom < 0 || r.left > vw || r.top > vh) continue;
+        maskRound(ctx, r.left, r.top, r.width, r.height, it.rad);
+      }
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      for (i = 0; i < maskItems.texts.length; i++) {
+        var tx = maskItems.texts[i];
+        var rects;
+        try { rects = tx.rng.getClientRects(); } catch (e) { continue; }
+        if (!rects.length) continue;
+        if (rects.length === 1) {
+          r = rects[0];
+          if (r.width < 1 || r.bottom < 0 || r.top > vh || r.left > vw || r.right < 0) continue;
+          ctx.font = tx.font;
+          ctx.fillText(tx.txt, r.left, r.top + r.height * 0.5);
+        } else {
+          // перенос строк: каждая строка — сжатый по высоте прямоугольник
+          for (var k = 0; k < rects.length; k++) {
+            r = rects[k];
+            if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > vh || r.left > vw || r.right < 0) continue;
+            var hh = Math.min(r.height, tx.fs * 1.06);
+            maskRound(ctx, r.left, r.top + (r.height - hh) * 0.5, r.width, hh, hh * 0.22);
+          }
+        }
+      }
+      return true;
+    }
+
+    function maskUpload() {
+      if (!maskReady) return;
+      try {
+        gl.bindTexture(gl.TEXTURE_2D, maskTex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);   // v=0 в шейдере — низ экрана
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mcv);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+      } catch (e) {}
+    }
+
+    function maskSchedule(full) {
+      if (!maskReady) return;
+      if (full) maskDirty = true;
+      if (maskRaf) return;
+      maskRaf = requestAnimationFrame(function () {
+        maskRaf = 0;
+        if (maskDirty) { maskDirty = false; maskCollect(); }
+        if (maskDraw()) maskUpload();
+      });
+    }
+
 
     // -------------------------------------------------------------- цели отрисовки
     var hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
@@ -1069,7 +1248,11 @@ void main(){
       gl.bindFramebuffer(gl.FRAMEBUFFER, SC.fbo);
       gl.viewport(0, 0, W, H);
       gl.useProgram(P_CMP.p);
+      // прокрутка страницы: в шейдер идёт смещение, рисунок едет вместе со страницей
+      gl.uniform1f(P_CMP.u.uScroll, (window.scrollY || window.pageYOffset || 0) / (window.innerHeight || 1));
       tex(0, F1); gl.uniform1i(P_CMP.u.uField, 0);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, maskTex);
+      gl.uniform1i(P_CMP.u.uMask, 2);
       gl.uniform2f(P_CMP.u.uRes, W, H);
       gl.uniform1f(P_CMP.u.uTime, tm);
       full();
@@ -1151,6 +1334,24 @@ void main(){
 
     size();
     updateRun();
+
+    // маска объектов: собрать, нарисовать и отдать шейдеру; дальше — по прокрутке и правкам DOM
+    if (mctx) {
+      maskReady = true;
+      maskResize();
+      maskCollect();
+      maskDraw();
+      maskUpload();
+      window.addEventListener('resize', function () { maskResize(); maskSchedule(true); }, { passive: true });
+      window.addEventListener('scroll', function () { maskSchedule(false); }, { passive: true });
+      if (window.MutationObserver) {
+        var maskMO = new MutationObserver(function () { maskSchedule(true); });
+        maskMO.observe(document.querySelector('.wrap') || document.body, {
+          childList: true, subtree: true, characterData: true, attributes: true,
+          attributeFilter: ['hidden', 'class', 'style']
+        });
+      }
+    }
   } catch (err) {
     grey();
   }
