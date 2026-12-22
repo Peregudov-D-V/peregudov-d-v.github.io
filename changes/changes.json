@@ -5,6 +5,20 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-fx-burst-mask-sync",
+   "date": "2026-12-23",
+   "area": "home",
+   "w": "small",
+   "title": "Background: thin hole edges, explosion gradient from the press point, mask synced with the frame and side walls only",
+   "titleRu": "Фон: тонкие края дыр, градиент взрыва от точки нажатия, маска синхронно с кадром и только боковые стены",
+   "note": "Hole glow removed: the holes texture is now full resolution, the composite takes it without blur, so shard-shaped holes have a crisp thin edge. The press impulse has a gradient from the contact point to the radius (speed and lift fall off as pow(f, 1.5)) — it reads as a mini explosion: the centre bursts high and fast, the edge barely lifts. The mask no longer lags behind scrolling: it is redrawn inside the render frame before the physics and scene passes, not in a separate animation frame. Culling now only uses truly opaque blocks (opacity 1, solid background, not images/svg), so translucent icons and logos no longer show dark patches in the calm state. Screen-edge strips are gone from the mask; instead flying particles bounce off the left and right monitor walls in the physics, while above and below they fly freely.",
+   "noteRu": "Свечение у дыр убрано: поле дыр теперь в полном разрешении, сборка берёт его без размытия — у дыр по форме обломка резкий тонкий край. Импульс от нажатия имеет градиент от точки контакта к радиусу (скорость и подъём падают как pow(f, 1.5)) — получается мини-взрыв: центр подбрасывает высоко и быстро, край едва шевелится. Маска больше не отстаёт от прокрутки: она перерисовывается внутри кадра, до прохода физики и сцены, а не в отдельном кадре анимации. Отсечение рендера теперь только под гарантированно непрозрачными блоками (opacity 1, сплошной фон, не картинки/svg), поэтому полупрозрачные значки и логотипы больше не дают тёмных пятен в спокойном состоянии. Полосы вдоль краёв экрана из маски убраны; вместо них летящие частицы бьются в физике о левую и правую стенки монитора, а вверх и вниз улетают свободно.",
+   "depends": ["home-fx-fine-press"],
+   "files": [
+    { "p": "index.html", "k": "edit", "n": "full-res hole field without glow, explosion gradient impulse, mask redrawn in-frame, cull only opaque blocks, side-wall collisions in physics", "nRu": "поле дыр в полном разрешении без свечения, градиентный импульс взрыва, маска перерисовывается в кадре, отсечение только под непрозрачными блоками, коллизия с боковыми стенками в физике" }
+   ]
+  },
+  {
    "id": "home-fx-fine-press",
    "date": "2026-12-23",
    "area": "home",
