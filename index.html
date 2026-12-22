@@ -769,17 +769,12 @@ void main(){
   // из глубины трещин чуть сочится зелёный свет платы
   gr += vec3(0.012, 0.080, 0.036) * cr * 0.45;
 
-  // ---- дыры от оторванных чешуек (лежат на поверхности, едут с прокруткой)
-  float hh = texture(uHole, uv).r;
-  vec2 hz = vec2(1.6 / uRes.x, 1.6 / uRes.y);
-  float hb = (hh + texture(uHole, uv + vec2(hz.x, 0.0)).r + texture(uHole, uv - vec2(hz.x, 0.0)).r
-                 + texture(uHole, uv + vec2(0.0, hz.y)).r + texture(uHole, uv - vec2(0.0, hz.y)).r) * 0.2;
-  float hcut = smoothstep(0.10, 0.50, max(hh, hb * 0.9));
-  float hrim = smoothstep(0.02, 0.30, hb) * (1.0 - smoothstep(0.50, 0.95, hb));
+  // ---- дыры от оторванных чешуек (лежат на поверхности, едут с прокруткой):
+  // без свечения и размытия — резкий тонкий край по форме обломка
+  float hcut = smoothstep(0.35, 0.70, texture(uHole, uv).r);
 
-  float solid = 1.0 - hcut * 0.96;
+  float solid = 1.0 - hcut * 0.97;
   vec3 col = mix(pcb * 1.12, gr, solid);
-  col += vec3(0.22, 1.00, 0.52) * hrim * 0.45;
 
   float vg = 1.0 - smoothstep(0.55, 1.18, length((uv - 0.5) * vec2(1.05, 1.35)));
   col *= mix(0.62, 1.0, vg);
@@ -805,8 +800,7 @@ layout(location=1) out vec4 oV;
 float maskAt(vec2 q){
   vec2 uv = vec2(q.x / uRes.x, 1.0 - q.y / uRes.y);
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
-  vec4 mc = texture(uMask, uv);
-  return max(mc.r, max(mc.g, mc.b));   // R — блоки, G — текст, B — край экрана
+  return texture(uMask, uv).a;   // альфа — всё, во что бьются частицы: блоки, текст, картинки
 }
 void main(){
   ivec2 tc = ivec2(gl_FragCoord.xy);
@@ -827,13 +821,14 @@ void main(){
       vec2 d = home - uPulse;
       float dist = length(d);
       if (dist < uPulseR) {
-        float f = 1.0 - dist / uPulseR;
+        float f = clamp(1.0 - dist / uPulseR, 0.0, 1.0);   // 1 в точке контакта → 0 на радиусе
         vec2 dir = dist > 0.001 ? d / dist : vec2(1.0, 0.0);
         vec2 tn = vec2(-dir.y, dir.x) * (fract(seed * 7.3) * 2.0 - 1.0);
-        float sp = (55.0 + 290.0 * f) * (0.75 + fract(seed * 5.1) * 0.55);
-        vx = dir.x * sp + tn.x * 45.0;
-        vy = dir.y * sp + tn.y * 45.0;
-        vz = 70.0 + 200.0 * f + fract(seed * 3.9) * 55.0;
+        float g = pow(f, 1.6);                             // мини-взрыв: градиент силы к радиусу
+        float sp = 35.0 + 430.0 * g * (0.75 + fract(seed * 5.1) * 0.55);
+        vx = dir.x * sp + tn.x * 35.0 * f;
+        vy = dir.y * sp + tn.y * 35.0 * f;
+        vz = 25.0 + 250.0 * pow(f, 1.35) * (0.7 + fract(seed * 3.9) * 0.5);
         ang = seed * 6.2831853;
         st = 1.0;
       }
@@ -844,6 +839,9 @@ void main(){
     float dmp = exp(-1.1 * dt);
     vx *= dmp; vy *= dmp;
     ang += (fract(seed * 13.7) - 0.5) * 11.0 * dt;
+    // левый и правый край монитора — стена; вверх и вниз частица улетает свободно
+    if (px < 2.0) { px = 2.0; if (vx < 0.0) { vx = -vx * 0.6; vy *= 0.85; } }
+    if (px > uRes.x - 2.0) { px = uRes.x - 2.0; if (vx > 0.0) { vx = -vx * 0.6; vy *= 0.85; } }
     // врезается в элементы интерфейса: отскок по нормали маски
     float ms = maskAt(vec2(px, py));
     if (ms > 0.35) {
@@ -909,8 +907,7 @@ void main(){
   // под интерфейсом не рисуем: экономим ресурсы (маска человеку не видна)
   vec2 muv = vec2(P.x / uRes.x, 1.0 - P.y / uRes.y);
   if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
-    vec4 mc = textureLod(uMask, muv, 0.0);
-    if (max(mc.r, max(mc.g, mc.b)) > 0.30) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    if (textureLod(uMask, muv, 0.0).a > 0.30) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   }
   float z = max(P.z, 0.0);
   float ca = cos(V.w), sa = sin(V.w);
@@ -977,8 +974,7 @@ void main(){
   // под интерфейсом не рисуем (маска видна только движку)
   vec2 muv = vec2(home.x / uRes.x, 1.0 - home.y / uRes.y);
   if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
-    vec4 mc = textureLod(uMask, muv, 0.0);
-    if (max(mc.r, max(mc.g, mc.b)) > 0.30) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    if (textureLod(uMask, muv, 0.0).a > 0.30) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   }
   vec2 sp = home + l * (H.w * 1.04);
   vec2 ndc = vec2(sp.x / uRes.x * 2.0 - 1.0, 1.0 - sp.y / uRes.y * 2.0);
@@ -1098,10 +1094,10 @@ void main(){
     if (!P_PCB || !P_SCENE || !P_PHYS || !P_PART || !P_HOLE || !P_BRT || !P_BLR || !P_FIN) { grey(); return; }
 
     // -------------------------------------------------------------- маска объектов страницы
-    // В маске три канала: R — непрозрачные блоки (карточки, кнопки, плитки, значки, рамка движка),
-    // G — строки текста (настоящими буквами), B — край экрана слева и справа. Маска живёт
-    // в экранных координатах и обновляется при прокрутке и правках страницы. Человек её не видит:
-    // по ней только считается коллизия частиц и отсекается рендер под блоками (экономия).
+    // Маска живёт в экранных координатах и обновляется синхронно с кадром (без отставания
+    // от прокрутки). Человек её не видит. Каналы: альфа — всё, во что бьются частицы
+    // (блоки, текст, картинки, значки); R — только сплошные непрозрачные блоки, под которыми
+    // можно вообще не считать и не рисовать (экономия); G — текст (для надобности).
     var maskTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, maskTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -1114,7 +1110,7 @@ void main(){
     var mcv = document.createElement('canvas');
     var mctx = mcv.getContext('2d');
     PageFx.mask = mcv;   // для отладки: видно, что попало в маску
-    var MW = 0, MH = 0, maskItems = null, maskDirty = true, maskRaf = 0, maskReady = false;
+    var MW = 0, MH = 0, maskItems = null, maskDirty = true, maskNeed = true, maskReady = false, maskScroll = -1;
 
     function maskResize() {
       var vw = Math.max(2, document.documentElement.clientWidth || window.innerWidth || 2);
@@ -1163,13 +1159,16 @@ void main(){
         if (mm) { var parts = mm[1].split(','); alpha = parts.length > 3 ? parseFloat(parts[3]) : 1; }
         var solid = alpha > 0.05 || /^(IMG|CANVAS|SVG|IFRAME|VIDEO|INPUT|BUTTON|PICTURE)$/i.test(el.tagName);
         if (!solid) continue;
+        // отсекать рендер (канал R) можно только под гарантированно непрозрачным фоном
+        var cull = alpha >= 0.98 && parseFloat(cs2.opacity) >= 0.98 &&
+                   !/^(IMG|CANVAS|SVG|IFRAME|VIDEO|INPUT|PICTURE)$/i.test(el.tagName);
         var rad = parseFloat(cs2.borderTopLeftRadius) || 0;
-        maskItems.els.push({ el: el, rad: rad });
+        maskItems.els.push({ el: el, rad: rad, cull: cull });
       }
       var extra = document.querySelectorAll('.dbgbtn, .dbglist');
       for (var j = 0; j < extra.length; j++) {
         if (extra[j].hidden) continue;
-        maskItems.els.push({ el: extra[j], rad: 999 });
+        maskItems.els.push({ el: extra[j], rad: 999, cull: false });
       }
     }
 
@@ -1191,27 +1190,27 @@ void main(){
       var ctx = mctx;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, MW, MH);
-      ctx.setTransform(MW / vw, 0, 0, MH / vh, 0, 0);
+      ctx.setTransform(MW / vw, 0, 0, MH / vh, 0, 0);   // рисуем в координатах страницы (CSS px)
       ctx.globalAlpha = 1;
-      // B — край экрана слева и справа (только коллизия)
-      ctx.fillStyle = '#0000ff';
-      var ew = Math.max(14, Math.min(38, vw * 0.02));
-      ctx.fillRect(0, 0, ew, vh);
-      ctx.fillRect(vw - ew, 0, ew, vh);
-      // R — непрозрачные блоки (коллизия + отсечение рендера)
-      ctx.fillStyle = '#ff0000';
-      var i, r;
-      for (i = 0; i < maskItems.els.length; i++) {
-        var it = maskItems.els[i];
-        try { r = it.el.getBoundingClientRect(); } catch (e) { continue; }
-        if (r.width < 1 || r.height < 1) continue;
-        if (r.right < 0 || r.bottom < 0 || r.left > vw || r.top > vh) continue;
-        maskRound(ctx, r.left, r.top, r.width, r.height, it.rad);
-      }
-      // G — текст (только коллизия)
-      ctx.fillStyle = '#00ff00';
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
+      var i, r;
+      function rectOf(it) {
+        try { r = it.el.getBoundingClientRect(); } catch (e) { return null; }
+        if (r.width < 1 || r.height < 1) return null;
+        if (r.right < 0 || r.bottom < 0 || r.left > vw || r.top > vh) return null;
+        return r;
+      }
+      // 1) всё, во что бьются частицы, но под чем нельзя не рисовать (альфа = 1)
+      ctx.fillStyle = '#000000';
+      for (i = 0; i < maskItems.els.length; i++) {
+        var it = maskItems.els[i];
+        if (it.cull) continue;
+        if (!rectOf(it)) continue;
+        maskRound(ctx, r.left, r.top, r.width, r.height, it.rad);
+      }
+      // 2) текст — буквами (альфа = 1, G = 1)
+      ctx.fillStyle = '#00ff00';
       for (i = 0; i < maskItems.texts.length; i++) {
         var tx = maskItems.texts[i];
         var rects;
@@ -1231,6 +1230,14 @@ void main(){
           }
         }
       }
+      // 3) сплошные непрозрачные блоки — последними (R = 1: отсечение рендера)
+      ctx.fillStyle = '#ff0000';
+      for (i = 0; i < maskItems.els.length; i++) {
+        var it2 = maskItems.els[i];
+        if (!it2.cull) continue;
+        if (!rectOf(it2)) continue;
+        maskRound(ctx, r.left, r.top, r.width, r.height, it2.rad);
+      }
       return true;
     }
 
@@ -1245,15 +1252,18 @@ void main(){
       } catch (e) {}
     }
 
-    function maskSchedule(full) {
+    // перерисовать маску прямо сейчас (вызывается из кадра перед отрисовкой — без отставания)
+    function maskSync(scrollPx) {
       if (!maskReady) return;
+      if (!maskNeed && scrollPx === maskScroll) return;
+      if (maskDirty) { maskDirty = false; maskCollect(); }
+      if (maskDraw()) maskUpload();
+      maskNeed = false;
+      maskScroll = scrollPx;
+    }
+    function maskTouch(full) {
       if (full) maskDirty = true;
-      if (maskRaf) return;
-      maskRaf = requestAnimationFrame(function () {
-        maskRaf = 0;
-        if (maskDirty) { maskDirty = false; maskCollect(); }
-        if (maskDraw()) maskUpload();
-      });
+      maskNeed = true;
     }
 
     // -------------------------------------------------------------- цели отрисовки
@@ -1361,7 +1371,7 @@ void main(){
       W = w; H = h;
       cv.width = w; cv.height = h;
       PBW = Math.max(64, w >> 1); PBH = Math.max(36, h >> 1);
-      HFW = Math.max(64, Math.round(w / 3)); HFH = Math.max(36, Math.round(h / 3));
+      HFW = Math.max(64, w); HFH = Math.max(36, h);   // дыры — в полном разрешении, край тонкий
       BW = Math.max(24, w >> 2); BH = Math.max(16, h >> 2);
       SC = target(W, H);
       PCB = target(PBW, PBH);
@@ -1413,6 +1423,9 @@ void main(){
       var pOn = 0;
       if (press.frames > 0) { pOn = 1; press.frames--; }
       var pR = Math.max(12, 44 * press.pow);   // радиус точки поменьше, CSS px
+
+      // маска — здесь же, перед отрисовкой: не отстаёт от прокрутки
+      maskSync(scrollPx);
 
       // — физика частиц (если GPU умеет float-цели)
       if (partOn && pPair[pCur] && worldHUsed > 0) {
@@ -1575,17 +1588,18 @@ void main(){
     size();
     updateRun();
 
-    // маска объектов: собрать, нарисовать и отдать шейдеру; дальше — по прокрутке и правкам DOM
+    // маска объектов: собрать, нарисовать и отдать шейдеру; дальше — каждый кадр перед отрисовкой
     if (mctx) {
       maskReady = true;
       maskResize();
       maskCollect();
       maskDraw();
       maskUpload();
-      window.addEventListener('resize', function () { maskResize(); maskSchedule(true); }, { passive: true });
-      window.addEventListener('scroll', function () { maskSchedule(false); }, { passive: true });
+      maskScroll = window.scrollY || window.pageYOffset || 0;
+      maskNeed = false;
+      window.addEventListener('resize', function () { maskResize(); maskTouch(true); }, { passive: true });
       if (window.MutationObserver) {
-        var maskMO = new MutationObserver(function () { maskSchedule(true); });
+        var maskMO = new MutationObserver(function () { maskTouch(true); });
         maskMO.observe(document.querySelector('.wrap') || document.body, {
           childList: true, subtree: true, characterData: true, attributes: true,
           attributeFilter: ['hidden', 'class', 'style']
