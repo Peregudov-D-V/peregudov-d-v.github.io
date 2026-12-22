@@ -672,6 +672,24 @@ a{color:var(--lnk)}
     'float segD(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0); return length(pa - ba * h); }'
   ].join('\n');
 
+  // частицы-участки: поверхность разбита на квадраты TILE×TILE px, в каждом 16×16 чешуек (шаг 2 px).
+  // Домашнее место, seed и размер выводятся из номера участка и номера чешуйки — без таблиц на весь экран.
+  var PCOMMON = `
+const float TILE = 32.0;
+vec2 tileHome(float tx, float ty, int local){
+  float lx = float(local & 15), ly = float(local >> 4);
+  float h1 = h11((tx * 7.13 + ty * 3.71) * 13.7 + float(local) * 1.91);
+  float h2 = h11((tx * 5.31 + ty * 9.17) * 7.3 + float(local) * 2.57);
+  return vec2((tx + (lx + 0.5 + (h1 - 0.5) * 0.88) / 16.0) * TILE,
+              (ty + (ly + 0.5 + (h2 - 0.5) * 0.88) / 16.0) * TILE);
+}
+float tileSeed(float tx, float ty, int local){
+  return h11((tx * 11.7 + ty * 17.3) * 1.37 + float(local) * 3.11);
+}
+float tileSize(float seed){
+  return (TILE / 16.0) * (0.80 + 0.30 * fract(seed * 7.7));   // радиус 1.6..2.2 px
+}`;
+
   // паутинная сетка хаотичных трещин: клетки Вороного с искажением, возвращает расстояние до шва
   var CRACKS = `
 float cracks(vec2 p, out float tone){
@@ -852,69 +870,69 @@ void main(){
   o = vec4(max(col, 0.0), 1.0);
 }`;
 
-  // ---- физика частиц (GPGPU: полноэкранный проход по сетке частиц, два выхода P и V)
+  // ---- физика частиц-участков: только активные тайлы (неактивные строки шейдер сразу выпрыгивает),
+  // два выхода P (x, y, z, состояние) и V (vx, vy, vz, угол)
   var FS_PHYS = `#version 300 es
 precision highp float;
 uniform sampler2D uP;
 uniform sampler2D uV;
-uniform sampler2D uH;
+uniform sampler2D uSlot;   // слот: (tileX, tileY, режим, 0); режим: 0 выкл, 1 активен, 2 удар, 3 новый+удар
+uniform sampler2D uHit;    // слот: (мир.x, мир.y, радиус, урон)
 uniform sampler2D uMask;
 uniform vec2 uRes;         // экран, CSS px
-uniform float uDt;
-uniform float uTime;
-uniform float uScroll;     // прокрутка, CSS px
-uniform float uPress;      // 1 — идёт удар от нажатия (один кадр)
-uniform float uPPow;       // сила нажатия
-uniform float uPulseR;     // радиус точки, CSS px
-uniform float uDmg;        // урон в центре
-uniform float uHpMin;      // диапазон прочности чешуек
-uniform float uHpMax;
-uniform float uRegen;      // заживление, ед./с
-uniform float uFlyK;       // скорость от избытка урона
-uniform float uLiftK;      // подъём от избытка урона
-uniform float uGrav;       // гравитация
-uniform float uCore;       // доля радиуса гарантированного отрыва
-uniform vec2 uPulse;       // точка нажатия, CSS px
+uniform float uDt, uScroll, uScrollDelta, uScrollVel;
+uniform float uHpMin, uHpMax, uRegen, uFlyK, uLiftK, uGrav, uCore;
 layout(location=0) out vec4 oP;
 layout(location=1) out vec4 oV;
+${NOISE}
+${COMMON}
+${PCOMMON}
 float maskAt(vec2 q){
   vec2 uv = vec2(q.x / uRes.x, 1.0 - q.y / uRes.y);
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
   return texture(uMask, uv).a;   // альфа — всё, во что бьются частицы: блоки, текст, картинки
 }
 void main(){
-  ivec2 tc = ivec2(gl_FragCoord.xy);
+  int local = int(gl_FragCoord.x);
+  int slot = int(gl_FragCoord.y);
+  ivec2 tc = ivec2(local, slot);
+  vec4 S = texelFetch(uSlot, ivec2(slot, 0), 0);
+  float mode = S.z;
+  if (mode < 0.5) { oP = vec4(0.0); oV = vec4(0.0); return; }   // участок выключен — симуляции нет
   vec4 P = texelFetch(uP, tc, 0);
   vec4 V = texelFetch(uV, tc, 0);
-  vec4 H = texelFetch(uH, tc, 0);
+  float seed = tileSeed(S.x, S.y, local);
+  vec2 homeW = tileHome(S.x, S.y, local);
+  vec2 home = vec2(homeW.x, homeW.y - uScroll);
+  float hpMax = uHpMin + (uHpMax - uHpMin) * fract(seed * 23.7);
+  if (mode > 2.5) { P = vec4(home.x, home.y, hpMax, 0.0); V = vec4(0.0); }   // новый участок — чистый лист
   float px = P.x, py = P.y, z = P.z, st = P.w;
   float vx = V.x, vy = V.y, vz = V.z, ang = V.w;
-  float seed = H.z;
-  vec2 home = vec2(H.x, H.y - uScroll);       // родное место на поверхности (едет с страницей)
   float dt = min(uDt, 0.05);
-  float G = uGrav;
+  bool hit = mode > 1.5;
+  vec4 HIT = texelFetch(uHit, ivec2(slot, 0), 0);
 
   if (st < 0.5) {
     // Прилипла. z здесь хранит здоровье (0..hpMax), а не высоту.
     // У каждой чешуйки свой запас прочности: у центра удар сносит все, дальше — только слабые,
     // поэтому край взрыва рваный, а не ровный круг.
     px = home.x; py = home.y; vx = 0.0; vy = 0.0; vz = 0.0; ang = 0.0;
-    float hpMax = uHpMin + (uHpMax - uHpMin) * fract(seed * 23.7);
     float hp = clamp(z, 0.0, hpMax);
     hp = min(hpMax, hp + uRegen * dt);               // заживление со временем
-    if (uPress > 0.5 && maskAt(home) < 0.35) {
-      vec2 d = home - uPulse;
-      float dist = length(d);
-      if (dist < uPulseR) {
-        float f = clamp(1.0 - dist / uPulseR, 0.0, 1.0);   // давление: 1 в точке → 0 на радиусе
-        float dmg = f * uDmg * uPPow;                      // урон по здоровью
+    if (hit && maskAt(home) < 0.35) {
+      vec2 dw = homeW - HIT.xy;                      // удар задан в мировых координатах страницы
+      float dist = length(dw);
+      float R = HIT.z;
+      if (dist < R) {
+        float f = clamp(1.0 - dist / R, 0.0, 1.0);   // давление: 1 в точке → 0 на радиусе
+        float dmg = f * HIT.w;                       // урон по здоровью
         // ядро взрыва: в центре чешуйка отрывается гарантированно, какой бы прочной ни была
-        if (dist < uPulseR * uCore) dmg = max(dmg, hpMax + 0.6 * uPPow);
+        if (dist < R * uCore) dmg = max(dmg, hpMax + 0.5);
         hp -= dmg;
         if (hp <= 0.0) {
           // критический урон: избыток урона превращается в силу отлёта
           float ex = clamp(-hp, 0.0, 1.6);
-          vec2 dir = dist > 0.001 ? d / dist : vec2(1.0, 0.0);
+          vec2 dir = dist > 0.001 ? dw / dist : vec2(1.0, 0.0);
           vec2 tn = vec2(-dir.y, dir.x) * (fract(seed * 7.3) * 2.0 - 1.0);
           float sp = 25.0 + uFlyK * ex * (0.65 + fract(seed * 5.1) * 0.70);
           vx = dir.x * sp + tn.x * 40.0 * f;
@@ -928,8 +946,10 @@ void main(){
     }
     if (st < 0.5) z = max(hp, 0.0);                  // осталась на месте — запоминаем урон
   } else if (st < 1.5) {
-    // в полёте: летит вперёд (вверх) и падает; на экране не следует за прокруткой
-    px += vx * dt; py += vy * dt; z += vz * dt; vz -= G * dt;
+    // в полёте: летит вперёд (вверх) и падает; на экране не следует за прокруткой,
+    // но прокрутка подталкивает его ускорением (тащит вместе с движением страницы)
+    px += vx * dt; py += vy * dt; z += vz * dt; vz -= uGrav * dt;
+    vy -= uScrollVel * 0.65 * dt;
     float dmp = exp(-1.1 * dt);
     vx *= dmp; vy *= dmp;
     ang += (fract(seed * 13.7) - 0.5) * 11.0 * dt;
@@ -953,7 +973,8 @@ void main(){
       st = 2.0; vx = 0.0; vy = 0.0; vz = 0.0;
     }
   } else if (st < 2.5) {
-    // лежит после падения
+    // лежит на поверхности перед возвратом — едет вместе с полом (прокруткой)
+    py -= uScrollDelta;
     z += dt;
     if (z >= 0.0) { z = 0.0; st = 3.0; vx = 0.0; vy = 0.0; vz = 0.0; }
   } else {
@@ -973,32 +994,39 @@ void main(){
   oP = vec4(px, py, z, st);
   oV = vec4(vx, vy, vz, ang);
 }`;
-
-  // ---- рисование обломков (инстансы: один квад на частицу, состояние читается из текстур)
+  // ---- рисование обломков (инстансы по слотам участков; неактивные и прилипшие выпрыгивают сразу)
   var VS_PART = `#version 300 es
 precision highp float;
 uniform sampler2D uP;
 uniform sampler2D uV;
-uniform sampler2D uH;
+uniform sampler2D uSlot;
 uniform sampler2D uMask;
 uniform vec2 uRes;
-uniform vec2 uTexSize;
+uniform vec2 uGrid;       // (чешуек в участке, слотов)
 out vec2 vLoc;
 out float vSeed;
 out float vZ;
 out float vAng;
+${NOISE}
+${COMMON}
+${PCOMMON}
 void main(){
   int id = gl_InstanceID;
-  ivec2 tc = ivec2(id % int(uTexSize.x), id / int(uTexSize.x));
-  vec4 P = texelFetch(uP, tc, 0);
-  vec4 V = texelFetch(uV, tc, 0);
-  vec4 H = texelFetch(uH, tc, 0);
+  int local = id % int(uGrid.x);
+  int slot = id / int(uGrid.x);
+  ivec2 tc = ivec2(local, slot);
+  vec4 S = texelFetch(uSlot, ivec2(slot, 0), 0);
   int c = gl_VertexID;
   float cx = (c == 1 || c == 2 || c == 4) ? 1.0 : 0.0;
   float cy = (c == 2 || c == 4 || c == 5) ? 1.0 : 0.0;
   vec2 l = vec2(cx, cy) * 2.0 - 1.0;
-  vLoc = l; vSeed = H.z; vZ = 0.0; vAng = 0.0;
+  vLoc = l; vSeed = 0.0; vZ = 0.0; vAng = 0.0;
+  if (S.z < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec4 P = texelFetch(uP, tc, 0);
   if (P.w < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec4 V = texelFetch(uV, tc, 0);
+  float seed = tileSeed(S.x, S.y, local);
+  vSeed = seed;
   // под интерфейсом не рисуем: экономим ресурсы (маска человеку не видна)
   vec2 muv = vec2(P.x / uRes.x, 1.0 - P.y / uRes.y);
   if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
@@ -1007,7 +1035,7 @@ void main(){
   float z = max(P.z, 0.0);
   float ca = cos(V.w), sa = sin(V.w);
   vec2 r = vec2(l.x * ca - l.y * sa, l.x * sa + l.y * ca);
-  float sz = H.w * min(1.12, 1.0 + z * 0.0012);   // кусочки не больше 5 px
+  float sz = tileSize(seed) * min(1.12, 1.0 + z * 0.0012);   // кусочки не больше 5 px
   vec2 sp = vec2(P.x, P.y - z * 0.40) + r * sz;
   vec2 ndc = vec2(sp.x / uRes.x * 2.0 - 1.0, 1.0 - sp.y / uRes.y * 2.0);
   gl_Position = vec4(ndc, 0.0, 1.0);
@@ -1046,36 +1074,45 @@ void main(){
   var VS_HOLE = `#version 300 es
 precision highp float;
 uniform sampler2D uP;
-uniform sampler2D uH;
+uniform sampler2D uSlot;
 uniform sampler2D uMask;
 uniform vec2 uRes;
 uniform float uScroll;
-uniform vec2 uTexSize;
+uniform vec2 uGrid;       // (чешуек в участке, слотов)
 out vec2 vLoc;
 out float vSeed;
 out float vAlpha;
+${NOISE}
+${COMMON}
+${PCOMMON}
 void main(){
   int id = gl_InstanceID;
-  ivec2 tc = ivec2(id % int(uTexSize.x), id / int(uTexSize.x));
-  vec4 P = texelFetch(uP, tc, 0);
-  vec4 H = texelFetch(uH, tc, 0);
+  int local = id % int(uGrid.x);
+  int slot = id / int(uGrid.x);
+  ivec2 tc = ivec2(local, slot);
+  vec4 S = texelFetch(uSlot, ivec2(slot, 0), 0);
   int c = gl_VertexID;
   float cx = (c == 1 || c == 2 || c == 4) ? 1.0 : 0.0;
   float cy = (c == 2 || c == 4 || c == 5) ? 1.0 : 0.0;
   vec2 l = vec2(cx, cy) * 2.0 - 1.0;
-  vLoc = l; vSeed = H.z; vAlpha = 0.0;
+  vLoc = l; vSeed = 0.0; vAlpha = 0.0;
+  if (S.z < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec4 P = texelFetch(uP, tc, 0);
   if (P.w < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  vec2 home = vec2(H.x, H.y - uScroll);
+  float seed = tileSeed(S.x, S.y, local);
+  vSeed = seed;
+  vec2 home = vec2(tileHome(S.x, S.y, local).x, tileHome(S.x, S.y, local).y - uScroll);
   // под интерфейсом не рисуем (маска видна только движку)
   vec2 muv = vec2(home.x / uRes.x, 1.0 - home.y / uRes.y);
   if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
     if (textureLod(uMask, muv, 0.0).a > 0.30) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   }
-  vec2 sp = home + l * (H.w * 1.04);
+  float sz = tileSize(seed) * 1.04;
+  vec2 sp = home + l * sz;
   vec2 ndc = vec2(sp.x / uRes.x * 2.0 - 1.0, 1.0 - sp.y / uRes.y * 2.0);
   gl_Position = vec4(ndc, 0.0, 1.0);
   float a = 1.0;
-  if (P.w > 2.5) a = clamp(length(vec2(P.x, P.y) - home) / max(H.w, 1.0), 0.0, 1.0);
+  if (P.w > 2.5) a = clamp(length(vec2(P.x, P.y) - home) / max(sz, 1.0), 0.0, 1.0);
   vAlpha = a;
 }`;
 
@@ -1093,6 +1130,32 @@ void main(){
   if (sd > 0.03) discard;
   float a = (1.0 - smoothstep(-0.02, 0.04, sd)) * vAlpha;
   o = vec4(a, a, a, 1.0);
+}`;
+
+  // ---- проверка участков: готов ли участок (все чешуйки прилипли и здоровье 100%) — для отключения симуляции
+  var FS_STATUS = `#version 300 es
+precision highp float;
+uniform sampler2D uP;
+uniform sampler2D uSlot;
+uniform float uHpMin, uHpMax;
+out vec4 o;
+${NOISE}
+${COMMON}
+${PCOMMON}
+void main(){
+  int slot = int(gl_FragCoord.x);
+  vec4 S = texelFetch(uSlot, ivec2(slot, 0), 0);
+  if (S.z < 0.5) { o = vec4(1.0, 0.0, 0.0, 1.0); return; }
+  float done = 1.0;
+  for (int i = 0; i < 256; i++) {
+    vec4 P = texelFetch(uP, ivec2(i, slot), 0);
+    float seed = tileSeed(S.x, S.y, i);
+    float hpMax = uHpMin + (uHpMax - uHpMin) * fract(seed * 23.7);
+    if (P.w > 0.5) { done = 0.0; break; }
+    done = min(done, P.z / max(hpMax, 0.001));
+    if (done < 0.98) break;
+  }
+  o = vec4(clamp(done, 0.0, 1.0), 0.0, 0.0, 1.0);
 }`;
 
   var FS_BRT = `#version 300 es
@@ -1180,13 +1243,14 @@ void main(){
 
     var P_PCB = mkProg(VS_FULL, FS_PCB, ['uRes', 'uTime', 'uScroll']);
     var P_SCENE = mkProg(VS_FULL, FS_SCENE, ['uMask', 'uHole', 'uPCB', 'uRes', 'uTime', 'uScroll']);
-    var P_PHYS = mkProg(VS_FULL, FS_PHYS, ['uP', 'uV', 'uH', 'uMask', 'uRes', 'uDt', 'uTime', 'uScroll', 'uPress', 'uPPow', 'uPulse', 'uPulseR', 'uDmg', 'uHpMin', 'uHpMax', 'uRegen', 'uFlyK', 'uLiftK', 'uGrav', 'uCore'], ['oP', 'oV']);
-    var P_PART = mkProg(VS_PART, FS_PART, ['uP', 'uV', 'uH', 'uMask', 'uRes', 'uTexSize']);
-    var P_HOLE = mkProg(VS_HOLE, FS_HOLE, ['uP', 'uH', 'uMask', 'uRes', 'uScroll', 'uTexSize']);
+    var P_PHYS = mkProg(VS_FULL, FS_PHYS, ['uP', 'uV', 'uSlot', 'uHit', 'uMask', 'uRes', 'uDt', 'uScroll', 'uScrollDelta', 'uScrollVel', 'uHpMin', 'uHpMax', 'uRegen', 'uFlyK', 'uLiftK', 'uGrav', 'uCore'], ['oP', 'oV']);
+    var P_PART = mkProg(VS_PART, FS_PART, ['uP', 'uV', 'uSlot', 'uMask', 'uRes', 'uGrid']);
+    var P_HOLE = mkProg(VS_HOLE, FS_HOLE, ['uP', 'uSlot', 'uMask', 'uRes', 'uScroll', 'uGrid']);
+    var P_STATUS = mkProg(VS_FULL, FS_STATUS, ['uP', 'uSlot', 'uHpMin', 'uHpMax']);
     var P_BRT = mkProg(VS_FULL, FS_BRT, ['uTex', 'uPx']);
     var P_BLR = mkProg(VS_FULL, FS_BLR, ['uTex', 'uDir']);
     var P_FIN = mkProg(VS_FULL, FS_FIN, ['uScene', 'uBloom', 'uRes', 'uTime']);
-    if (!P_PCB || !P_SCENE || !P_PHYS || !P_PART || !P_HOLE || !P_BRT || !P_BLR || !P_FIN) { grey(); return; }
+    if (!P_PCB || !P_SCENE || !P_PHYS || !P_PART || !P_HOLE || !P_STATUS || !P_BRT || !P_BLR || !P_FIN) { grey(); return; }
 
     // -------------------------------------------------------------- маска объектов страницы
     // Маска живёт в экранных координатах и обновляется синхронно с кадром (без отставания
@@ -1362,7 +1426,7 @@ void main(){
     }
 
     // -------------------------------------------------------------- цели отрисовки
-    var PCB = null, HF = null, SC = null, B1 = null, B2 = null;
+    var PCB = null, HF = null, SC = null, B1 = null, B2 = null, ST = null;
     var W = 0, H = 0, PBW = 0, PBH = 0, HFW = 0, HFH = 0, BW = 0, BH = 0;
 
     function target(w, h) {
@@ -1383,15 +1447,25 @@ void main(){
       return { tex: tex, fbo: fbo, w: w, h: h, ok: ok };
     }
     function drop(t) { if (!t) return; try { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); } catch (e) {} }
-    function dropAll() { drop(PCB); drop(HF); drop(SC); drop(B1); drop(B2); PCB = HF = SC = B1 = B2 = null; }
+    function dropAll() { drop(PCB); drop(HF); drop(SC); drop(B1); drop(B2); drop(ST); PCB = HF = SC = B1 = B2 = ST = null; }
 
-    // -------------------------------------------------------------- частицы: буферы на GPU
-    // Сетка PW×PH — по пикселю на частицу, каждый пиксель хранит состояние.
-    // P: (x, y, z, состояние) — экранные px; V: (vx, vy, vz, угол); H: (дом.x, дом.y, seed, размер).
-    // Дом хранится в координатах страницы (плывёт с прокруткой), полёт — в экранных.
-    var PW = 256, PH = 256, NP = PW * PH;   // 65536 чешуек: примерно одна на клетку 5 px
-    var partOn = false, partNeedInit = true, partInitAt = 0, worldHUsed = 0, lVW = 0, lVH = 0;
-    var pPair = [null, null], pCur = 0, pHome = null;
+    // -------------------------------------------------------------- частицы: участки (тайлы) на GPU
+    // Поверхность — процедурные квадраты TILE×TILE px (32×32), в каждом 16×16 = 256 чешуек (шаг 2 px).
+    // Домашние места считаются из номера участка и номера чешуйки — таблиц на весь экран нет, плотность любая.
+    // Симуляция идёт только по активным участкам: нажатие включает участки в невидимом круге и кладёт
+    // урон в hit-таблицу; как только все чешуйки участка прилипли и вылечились до 100% хп — участок
+    // выключается (status-проход + readPixels), и шейдер его строки больше не считает.
+    var TPN = 256, MAXS = 128, TS = 32, NP = TPN * MAXS;
+    var partOn = false;
+    var pPair = [null, null], pCur = 0;
+    var slotTex = null, hitTex = null;
+    var slotData = new Float32Array(MAXS * 4);    // (tileX, tileY, режим, 0)
+    var hitData = new Float32Array(MAXS * 4);     // (мир.x, мир.y, радиус, урон)
+    var slotOf = {};
+    var freeSlots = [];
+    var slotDirty = false, anyActive = false, statusTick = 0;
+    var statusBuf = new Uint8Array(MAXS * 4);
+    var lastScrollPx = -1;
     var extF = gl.getExtension('EXT_color_buffer_float');
 
     function makeFloatTex(w, h) {
@@ -1406,7 +1480,7 @@ void main(){
       return tex;
     }
     function makeStatePair() {
-      var p = makeFloatTex(PW, PH), v = makeFloatTex(PW, PH);
+      var p = makeFloatTex(TPN, MAXS), v = makeFloatTex(TPN, MAXS);
       var fbo = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, p, 0);
@@ -1416,59 +1490,53 @@ void main(){
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       return { p: p, v: v, fbo: fbo, ok: ok };
     }
+    function makeSmallFloat() {
+      var tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MAXS, 1, 0, gl.RGBA, gl.FLOAT, null);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      return tex;
+    }
     if (extF) {
       try {
-        pHome = makeFloatTex(PW, PH);
         pPair[0] = makeStatePair();
         pPair[1] = makeStatePair();
         partOn = !!(pPair[0].ok && pPair[1].ok);
       } catch (e) { partOn = false; }
-      if (partOn) PageFx.particles = NP;
+      if (partOn) {
+        slotTex = makeSmallFloat();
+        hitTex = makeSmallFloat();
+        PageFx.particles = NP;
+        for (var si = MAXS - 1; si >= 0; si--) freeSlots.push(si);
+      }
     }
-
-    function uploadFloat(tex, data) {
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, PW, PH, 0, gl.RGBA, gl.FLOAT, data);
+    function uploadSlots() {
+      if (!partOn) return;
+      gl.bindTexture(gl.TEXTURE_2D, slotTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MAXS, 1, 0, gl.RGBA, gl.FLOAT, slotData);
+      gl.bindTexture(gl.TEXTURE_2D, hitTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MAXS, 1, 0, gl.RGBA, gl.FLOAT, hitData);
       gl.bindTexture(gl.TEXTURE_2D, null);
+      slotDirty = false;
     }
-    var homeData = null;   // копия H на случай отладки
     // отладка: прочитать состояние частиц (P) из видеокарты — для проверок в песочнице
     PageFx.readState = function () {
-      if (!partOn || !pPair[pCur] || worldHUsed <= 0) return null;
+      if (!partOn || !pPair[pCur]) return null;
       var buf = new Float32Array(NP * 4);
       var src = pPair[pCur];
       gl.bindFramebuffer(gl.FRAMEBUFFER, src.fbo);
       gl.readBuffer(gl.COLOR_ATTACHMENT0);
-      gl.readPixels(0, 0, PW, PH, gl.RGBA, gl.FLOAT, buf);
+      gl.readPixels(0, 0, TPN, MAXS, gl.RGBA, gl.FLOAT, buf);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      return { p: buf, h: homeData, n: NP, w: PW, hh: PH };
+      return { p: buf, n: NP, w: TPN, hh: MAXS, slots: Array.prototype.slice.call(slotData) };
     };
-    function particlesInit() {
-      if (!partOn) return;
-      var vw = Math.max(2, document.documentElement.clientWidth || window.innerWidth || 2);
-      var vh = Math.max(2, window.innerHeight || 2);
-      var worldH = Math.max(vw * 0.5, document.documentElement.scrollHeight || vh, vh);
-      var Hd = new Float32Array(NP * 4), Pd = new Float32Array(NP * 4), Vd = new Float32Array(NP * 4);
-      for (var i = 0; i < NP; i++) {
-        var hx = Math.random() * vw;
-        var hy = Math.random() * worldH;
-        var sz = 1.65 + Math.random() * 0.55;   // радиус 1.65–2.2 px: диаметр не больше 5 px
-        var sd = Math.random();
-        Hd[i * 4] = hx; Hd[i * 4 + 1] = hy; Hd[i * 4 + 2] = sd; Hd[i * 4 + 3] = sz;
-        Pd[i * 4] = hx; Pd[i * 4 + 1] = hy;
-        // изначально здоровье полное, у каждой своё (та же формула, что в шейдере)
-        var fr = sd * 23.7 - Math.floor(sd * 23.7);
-        Pd[i * 4 + 2] = FX.hpMin + (FX.hpMax - FX.hpMin) * fr;
-      }
-      homeData = Hd;
-      uploadFloat(pHome, Hd);
-      uploadFloat(pPair[0].p, Pd); uploadFloat(pPair[0].v, Vd);
-      uploadFloat(pPair[1].p, Pd); uploadFloat(pPair[1].v, Vd);
-      pCur = 0;
-      worldHUsed = worldH; lVW = vw; lVH = vh;
-      partNeedInit = false; partInitAt = Date.now();
-    }
-
+    PageFx.slotDebug = function () {
+      return { slots: Array.prototype.slice.call(slotData), status: Array.prototype.slice.call(statusBuf), active: anyActive };
+    };
     var emptyVAO = gl.createVertexArray();
 
     function size() {
@@ -1490,17 +1558,53 @@ void main(){
       HF = target(HFW, HFH);
       B1 = target(BW, BH);
       B2 = target(BW, BH);
-      partNeedInit = true;
+      ST = target(MAXS, 1);   // статус участков для отключения симуляции
     }
 
     // -------------------------------------------------------------- точка воздействия (нажатие)
-    // Импульс частицам даёт событие нажатия, а не движение мыши. Позже точку сможет
-    // «нажимать» что-то другое: PageFx.press(x, y, сила) в экранных CSS-пикселях.
-    var press = { x: 0, y: 0, frames: 0, pow: 1 };
+    // Нажатие включает участки (тайлы), попавшие в невидимый круг радиуса burstR: им кладётся удар
+    // (точка в мировых координатах, радиус, урон). Включаются только участки, пересекающие круг.
+    // Позже точку сможет «нажимать» другое событие: PageFx.press(x, y, сила) в экранных CSS-пикселях.
     function fxPress(x, y, power) {
-      press.x = x; press.y = y;
-      press.pow = (power === undefined ? 1 : power);
-      press.frames = 1;   // удар обрабатывается ровно один кадр физики
+      if (!partOn) return;
+      var vw = Math.max(2, document.documentElement.clientWidth || window.innerWidth || 2);
+      var vh = Math.max(2, window.innerHeight || 2);
+      var scroll = window.scrollY || window.pageYOffset || 0;
+      var worldH = Math.max(document.documentElement.scrollHeight || vh, vh);
+      var pw = (power === undefined ? 1 : power);
+      var R = Math.max(6, FX.burstR * pw);
+      var wx = x, wy = y + scroll;
+      var maxTx = Math.max(0, Math.ceil(vw / TS) - 1);
+      var maxTy = Math.max(0, Math.ceil(worldH / TS) - 1);
+      var tx0 = Math.max(0, Math.floor((wx - R) / TS));
+      var tx1 = Math.min(maxTx, Math.floor((wx + R) / TS));
+      var ty0 = Math.max(0, Math.floor((wy - R) / TS));
+      var ty1 = Math.min(maxTy, Math.floor((wy + R) / TS));
+      for (var ty = ty0; ty <= ty1; ty++) {
+        for (var tx = tx0; tx <= tx1; tx++) {
+          // ближайшая точка квадрата участка к точке нажатия (мир, CSS px)
+          var x0 = tx * TS, y0 = ty * TS;
+          var nx = wx < x0 ? x0 : (wx > x0 + TS ? x0 + TS : wx);
+          var ny = wy < y0 ? y0 : (wy > y0 + TS ? y0 + TS : wy);
+          var ddx = wx - nx, ddy = wy - ny;
+          if (ddx * ddx + ddy * ddy > R * R) continue;
+          var key = tx + ',' + ty;
+          var sl = slotOf[key];
+          if (sl === undefined) {
+            if (!freeSlots.length) continue;
+            sl = freeSlots.pop();
+            slotOf[key] = sl;
+            slotData[sl * 4] = tx; slotData[sl * 4 + 1] = ty;
+            slotData[sl * 4 + 2] = 3;   // новый участок: чистый лист + удар
+            anyActive = true;
+          } else {
+            slotData[sl * 4 + 2] = 2;   // удар по уже активному участку
+          }
+          hitData[sl * 4] = wx; hitData[sl * 4 + 1] = wy;
+          hitData[sl * 4 + 2] = R; hitData[sl * 4 + 3] = FX.dmg * pw;
+          slotDirty = true;
+        }
+      }
     }
     PageFx.press = fxPress;
     window.addEventListener('pointerdown', function (e) { fxPress(e.clientX, e.clientY, 1); }, { passive: true });
@@ -1523,41 +1627,32 @@ void main(){
       var scrollPx = window.scrollY || window.pageYOffset || 0;
       var scrollH = Math.max(document.documentElement.scrollHeight || vh, vh);
 
-      // частицы: первичная раскладка и переинициализация при смене размеров/высоты страницы
-      if (partOn) {
-        var nowMs = Date.now();
-        if (partNeedInit && (!partInitAt || nowMs - partInitAt > 250)) particlesInit();
-        if (vw !== lVW || vh !== lVH || Math.abs(scrollH - worldHUsed) > 90) {
-          if (nowMs - partInitAt > 300) particlesInit();
-        }
-      }
-
-      var pOn = 0;
-      if (press.frames > 0) { pOn = 1; press.frames--; }
-      var pR = Math.max(6, FX.burstR * press.pow);   // радиус точки, CSS px (меняется в отладке)
+      // прокрутка: дельта и скорость (нужны физике: ускорение частиц и «пол» для лежащих)
+      var scrollDelta = lastScrollPx < 0 ? 0 : scrollPx - lastScrollPx;
+      lastScrollPx = scrollPx;
+      var scrollVel = dt > 0 ? Math.max(-4000, Math.min(4000, scrollDelta / dt)) : 0;
 
       // маска — здесь же, перед отрисовкой: не отстаёт от прокрутки
       maskSync(scrollPx);
+      if (slotDirty) uploadSlots();
 
-      // — физика частиц (если GPU умеет float-цели)
-      if (partOn && pPair[pCur] && worldHUsed > 0) {
+      // — физика частиц: считаются только строки активных участков
+      if (partOn && anyActive && pPair[pCur]) {
         var src = pPair[pCur], dst = pPair[1 - pCur];
         gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
-        gl.viewport(0, 0, PW, PH);
+        gl.viewport(0, 0, TPN, MAXS);
         gl.disable(gl.BLEND);
         gl.useProgram(P_PHYS.p);
         bindT(0, src.p); gl.uniform1i(P_PHYS.u.uP, 0);
         bindT(1, src.v); gl.uniform1i(P_PHYS.u.uV, 1);
-        bindT(2, pHome); gl.uniform1i(P_PHYS.u.uH, 2);
-        bindT(3, maskTex); gl.uniform1i(P_PHYS.u.uMask, 3);
+        bindT(2, slotTex); gl.uniform1i(P_PHYS.u.uSlot, 2);
+        bindT(3, hitTex); gl.uniform1i(P_PHYS.u.uHit, 3);
+        bindT(4, maskTex); gl.uniform1i(P_PHYS.u.uMask, 4);
         gl.uniform2f(P_PHYS.u.uRes, vw, vh);
         gl.uniform1f(P_PHYS.u.uDt, dt);
-        gl.uniform1f(P_PHYS.u.uTime, tm);
         gl.uniform1f(P_PHYS.u.uScroll, scrollPx);
-        gl.uniform1f(P_PHYS.u.uPress, pOn);
-        gl.uniform1f(P_PHYS.u.uPPow, press.pow);
-        gl.uniform1f(P_PHYS.u.uPulseR, pR);
-        gl.uniform1f(P_PHYS.u.uDmg, FX.dmg);
+        gl.uniform1f(P_PHYS.u.uScrollDelta, scrollDelta);
+        gl.uniform1f(P_PHYS.u.uScrollVel, scrollVel);
         gl.uniform1f(P_PHYS.u.uHpMin, FX.hpMin);
         gl.uniform1f(P_PHYS.u.uHpMax, FX.hpMax);
         gl.uniform1f(P_PHYS.u.uRegen, FX.regen);
@@ -1565,9 +1660,43 @@ void main(){
         gl.uniform1f(P_PHYS.u.uLiftK, FX.liftK);
         gl.uniform1f(P_PHYS.u.uGrav, FX.grav);
         gl.uniform1f(P_PHYS.u.uCore, FX.core);
-        gl.uniform2f(P_PHYS.u.uPulse, press.x, press.y);
         full();
         pCur = 1 - pCur;
+        // удар отработал один кадр — снимаем флаги (2/3 → 1)
+        var cleared = false;
+        for (var si2 = 0; si2 < MAXS; si2++) {
+          if (slotData[si2 * 4 + 2] > 1.5) { slotData[si2 * 4 + 2] = 1; cleared = true; }
+        }
+        if (cleared) slotDirty = true;
+
+        // — проверка участков: все чешуйки прилипли и здоровье 100% → выключаем участок
+        if (++statusTick >= 6) {
+          statusTick = 0;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, ST.fbo);
+          gl.viewport(0, 0, MAXS, 1);
+          gl.useProgram(P_STATUS.p);
+          bindT(0, pPair[pCur].p); gl.uniform1i(P_STATUS.u.uP, 0);
+          bindT(1, slotTex); gl.uniform1i(P_STATUS.u.uSlot, 1);
+          gl.uniform1f(P_STATUS.u.uHpMin, FX.hpMin);
+          gl.uniform1f(P_STATUS.u.uHpMax, FX.hpMax);
+          full();
+          gl.readPixels(0, 0, MAXS, 1, gl.RGBA, gl.UNSIGNED_BYTE, statusBuf);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          var freed = false, alive = 0;
+          for (var sj = 0; sj < MAXS; sj++) {
+            var md = slotData[sj * 4 + 2];
+            if (md < 0.5) continue;
+            if (statusBuf[sj * 4] >= 254) {
+              var kk = Math.round(slotData[sj * 4]) + ',' + Math.round(slotData[sj * 4 + 1]);
+              delete slotOf[kk];
+              slotData[sj * 4] = 0; slotData[sj * 4 + 1] = 0; slotData[sj * 4 + 2] = 0; slotData[sj * 4 + 3] = 0;
+              freeSlots.push(sj);
+              freed = true;
+            } else alive++;
+          }
+          if (freed) slotDirty = true;
+          anyActive = alive > 0;
+        }
       }
 
       // — дыры от оторванных чешуек (поверхность, едут с прокруткой)
@@ -1575,14 +1704,14 @@ void main(){
       gl.viewport(0, 0, HFW, HFH);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      if (partOn && pPair[pCur] && worldHUsed > 0) {
+      if (partOn && anyActive && pPair[pCur]) {
         gl.useProgram(P_HOLE.p);
         bindT(0, pPair[pCur].p); gl.uniform1i(P_HOLE.u.uP, 0);
-        bindT(1, pHome); gl.uniform1i(P_HOLE.u.uH, 1);
+        bindT(1, slotTex); gl.uniform1i(P_HOLE.u.uSlot, 1);
         bindT(2, maskTex); gl.uniform1i(P_HOLE.u.uMask, 2);
         gl.uniform2f(P_HOLE.u.uRes, vw, vh);
         gl.uniform1f(P_HOLE.u.uScroll, scrollPx);
-        gl.uniform2f(P_HOLE.u.uTexSize, PW, PH);
+        gl.uniform2f(P_HOLE.u.uGrid, TPN, MAXS);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE);
         gl.bindVertexArray(emptyVAO);
@@ -1613,16 +1742,16 @@ void main(){
       full();
 
       // — летящие обломки поверх кадра (пока часть чешуек в полёте, рисуем их поверх)
-      if (partOn && pPair[pCur] && worldHUsed > 0) {
+      if (partOn && anyActive && pPair[pCur]) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, SC.fbo);
         gl.viewport(0, 0, W, H);
         gl.useProgram(P_PART.p);
         bindT(0, pPair[pCur].p); gl.uniform1i(P_PART.u.uP, 0);
         bindT(1, pPair[pCur].v); gl.uniform1i(P_PART.u.uV, 1);
-        bindT(2, pHome); gl.uniform1i(P_PART.u.uH, 2);
+        bindT(2, slotTex); gl.uniform1i(P_PART.u.uSlot, 2);
         bindT(3, maskTex); gl.uniform1i(P_PART.u.uMask, 3);
         gl.uniform2f(P_PART.u.uRes, vw, vh);
-        gl.uniform2f(P_PART.u.uTexSize, PW, PH);
+        gl.uniform2f(P_PART.u.uGrid, TPN, MAXS);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         gl.bindVertexArray(emptyVAO);
