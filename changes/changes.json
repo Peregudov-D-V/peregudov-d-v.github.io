@@ -5,6 +5,20 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-engine-stage",
+   "date": "2026-12-22",
+   "area": "home",
+   "w": "big",
+   "title": "The engine card shows the live engine scene, and the graphite shader became the page background",
+   "titleRu": "В карточке движка — живая сцена движка, а шейдер графита стал фоном всей страницы",
+   "note": "The card of the game engine no longer draws its own WebGL picture: it holds a frameless iframe with the engine page in embed view — the test bench scene, render scale 0.5, no auto scale — and clicks and scrolling pass through it to the card link. The graphite-over-glow shader moved behind the whole page: a fixed canvas under the content reacts to the pointer anywhere on the page, still falls back to the plain page colour when WebGL2 does not start, and in the light theme lies under a veil so dark text stays readable.",
+   "noteRu": "Карточка игрового движка больше не рисует свою картинку на WebGL: в ней рамка без обвязки со страницей движка в виде для вставки — сцена «стенд», разрешение кадра 0.5, без авто-масштаба, — а щелчки и прокрутка проходят сквозь неё к ссылке карточки. Шейдер «графит над свечением» переехал за всю страницу: неподвижный холст под содержимым отзывается на мышь в любом месте страницы, по-прежнему откатывается на обычный фон, если WebGL2 не поднялся, а в светлой теме лежит под вуалью, чтобы тёмный текст оставался читаемым.",
+   "depends": ["home-engine-fx"],
+   "files": [
+    { "p": "peregudov-d-v.github.io/index.html", "k": "edit", "n": "engine card: iframe with the embedded scene; shader canvas moved to the page background", "nRu": "карточка движка: iframe со встроенной сценой; холст шейдера переехал на фон страницы" }
+   ]
+  },
+  {
    "id": "home-engine-fx",
    "date": "2026-12-22",
    "area": "home",
