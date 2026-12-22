@@ -5,6 +5,20 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-engine-fx",
+   "date": "2026-12-22",
+   "area": "home",
+   "w": "big",
+   "title": "The engine card got a live WebGL background: graphite over glowing energy",
+   "titleRu": "У карточки движка появился живой фон на WebGL: графит над светящейся энергией",
+   "note": "The card of the game engine on the home page now draws its own background with WebGL2 shaders: an upper graphite layer with fine grain and a slow sheen lies over a lower layer of flowing energy. While the pointer moves, it burns through the graphite, and lightning bolts strike off the cursor — the faster the move, the wider the burn and the longer and thicker the arcs. The torn surface flies away as dust and sparks, then the graphite grows back in about two seconds, and a bloom pass makes the glow neon. Without a mouse the pointer quietly wanders by itself, so the card stays alive; off screen and in hidden tabs the loop pauses, and for reduced motion one static frame is drawn. If WebGL2 or the shaders do not start, the canvas is hidden and the card just stays grey.",
+   "noteRu": "Карточка игрового движка на главной теперь сама рисует фон шейдерами WebGL2: верхний слой графита с мелким зерном и медленным бликом лежит над нижним слоем текущей энергии. Пока мышь двигается, она прожигает графит, а от курсора бьют молнии — чем быстрее движение, тем шире ожог и длиннее, толще дуги. Сорванная поверхность улетает пылью и искрами, потом графит за две секунды зарастает обратно, а проход блума делает свечение неоновым. Без мыши курсор тихо блуждает сам, чтобы карточка жила; вне экрана и в скрытой вкладке цикл встаёт на паузу, а при уменьшении анимации рисуется один неподвижный кадр. Если WebGL2 или шейдеры не поднялись, холст прячется и карточка остаётся просто серой.",
+   "depends": ["home-engine-first"],
+   "files": [
+    { "p": "peregudov-d-v.github.io/index.html", "k": "edit", "n": "the engine card: canvas, overlay layout, WebGL2 background shaders", "nRu": "карточка движка: холст, разметка поверх фона, шейдеры фона на WebGL2" }
+   ]
+  },
+  {
    "id": "home-engine-first",
    "date": "2026-12-22",
    "area": "home",
