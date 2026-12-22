@@ -26,3 +26,6 @@ home.enter	Sign in	Войти
 home.signed	signed in	вход выполнен
 home.acc.title	account settings	настройки аккаунта
 home.desc	Personal project page of Dmitry Peregudov: a browser game engine, local AI and Human Messenger, and mini apps.	Личная страница проектов Перегудова Дмитрия Владимировича: игровой движок для браузера, локальный AI and Human Messenger и мини-приложения.
+home.debug	Debug	Отладка
+home.debug.engine	Engine	Движок
+home.debug.fps	fps	кадр/с
