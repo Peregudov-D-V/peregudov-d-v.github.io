@@ -5,6 +5,37 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-scene-own",
+   "date": "2026-12-22",
+   "area": "home",
+   "w": "big",
+   "title": "The home scene now lives on the home page: livelier motion and a debug corner with engine and background fps",
+   "titleRu": "Сцена для главной теперь живёт на главной: движение заметнее, а в углу — отладка с fps движка и фона",
+   "note": "The engine card's scene moved out of the engine onto the home page itself (home-scene.js): composition, motion and the embed render settings are declared by the page, and the engine only loads that script by address (?sceneSrc=/home-scene.js). The motion in the card is much stronger — orbits run 2.4 times faster, the spheres and the floating cube swing wider — so the animation reads at half resolution. A small round debug button sits in the bottom-right corner; clicking it opens a short list with the current fps of the engine frame and of the graphite background, refreshed twice a second (an em dash when not running). The background shader counts its own frames in the render loop and exposes them for the list.",
+   "noteRu": "Сцена в карточке движка переехала из движка на саму главную (home-scene.js): композиция, движение и настройки кадра для вставки объявлены страницей, а движок лишь подключает этот скрипт по адресу (?sceneSrc=/home-scene.js). Движение в карточке стало заметно сильнее — орбиты в 2.4 раза быстрее, сферы и парящий куб качаются шире, — так что анимация читается и на половине разрешения. В правом нижнем углу появилась маленькая круглая кнопка отладки: по нажатию — короткий список с текущими fps кадра движка и фона-графита, цифры обновляются дважды в секунду (прочерк, если не идёт). Шейдер фона сам считает кадры в своём цикле и отдаёт их списку.",
+   "depends": ["home-engine-home-scene"],
+   "files": [
+    {
+     "p": "peregudov-d-v.github.io/home-scene.js",
+     "k": "add",
+     "n": "home scene on the home page: faster motion, embed settings in the scene definition",
+     "nRu": "сцена для главной на самой главной: быстрее движение, настройки вставки в описании сцены"
+    },
+    {
+     "p": "peregudov-d-v.github.io/index.html",
+     "k": "edit",
+     "n": "iframe loads the scene by sceneSrc; debug button in the corner with engine and background fps; background frame counter",
+     "nRu": "вставка грузит сцену по sceneSrc; кнопка отладки в углу с fps движка и фона; счётчик кадров фона"
+    },
+    {
+     "p": "peregudov-d-v.github.io/strings.tsv",
+     "k": "edit",
+     "n": "strings for the debug corner",
+     "nRu": "надписи уголка отладки"
+    }
+   ]
+  },
+  {
    "id": "home-engine-home-scene",
    "date": "2026-12-22",
    "area": "home",
