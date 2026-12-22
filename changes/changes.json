@@ -5,6 +5,85 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-fx-mini-app",
+   "date": "2026-12-23",
+   "area": "home",
+   "w": "big",
+   "title": "Page background moved into its own mini app with the debug panel; the main page loads the same script and drops the debug button",
+   "titleRu": "Фон страницы вынесен в отдельное мини-приложение вместе с панелью отладки; главная подключает тот же скрипт и больше не показывает кнопку отладки",
+   "note": "The background shader (PageFx) now lives in mini-apps/apps/pagefx: index.html, app.js, app.css, app.json, icon.png and strings.tsv. The mini-app page shows the same canvas, a short description and a real interface so the mask has something to bounce off; the bug button in the corner shows the background fps and the eleven burst parameters with Defaults, as the main page had before. The main page index.html includes /mini-apps/apps/pagefx/app.js instead of its inline script and lost the debug button, its styles, fields and the home.debug.* strings. The pagefx tile is first in apps.json; the icon is drawn by tools/make_app_icons.ps1.",
+   "noteRu": "Шейдер фона (PageFx) теперь живёт в mini-apps/apps/pagefx: index.html, app.js, app.css, app.json, icon.png и strings.tsv. Страница мини-приложения показывает тот же холст, короткое описание и настоящий интерфейс, чтобы маске было от чего отскакивать; кнопка с жуком в углу показывает fps фона и одиннадцать параметров взрыва с кнопкой «По умолчанию», как раньше на главной. Главная index.html подключает /mini-apps/apps/pagefx/app.js вместо встроенного скрипта и лишилась кнопки отладки, её стилей, полей и надписей home.debug.*. Плитка pagefx стоит первой в apps.json; значок рисует tools/make_app_icons.ps1.",
+   "depends": ["home-fx-unlimited-tumble-pull"],
+   "files": [
+    {
+     "p": "index.html",
+     "k": "edit",
+     "n": "background inline script replaced by /mini-apps/apps/pagefx/app.js; debug button, list, styles and wiring removed",
+     "nRu": "встроенный скрипт фона заменён на /mini-apps/apps/pagefx/app.js; кнопка отладки, список, стили и обработчики убраны"
+    },
+    {
+     "p": "strings.tsv",
+     "k": "edit",
+     "n": "labels home.debug.* removed (moved to the mini app)",
+     "nRu": "надписи home.debug.* убраны (переехали в мини-приложение)"
+    },
+    {
+     "p": "mini-apps/apps/pagefx/index.html",
+     "k": "add",
+     "n": "mini-app page: canvas, description, cards, footer and debug panel",
+     "nRu": "страница мини-приложения: холст, описание, карточки, подвал и панель отладки"
+    },
+    {
+     "p": "mini-apps/apps/pagefx/app.js",
+     "k": "add",
+     "n": "background shader moved from the main page + debug panel wiring (fps, 11 parameters, defaults)",
+     "nRu": "шейдер фона перенесён с главной + подключение панели отладки (fps, 11 параметров, умолчания)"
+    },
+    {
+     "p": "mini-apps/apps/pagefx/app.css",
+     "k": "add",
+     "n": "palette (dark/light), layout, debug panel styles",
+     "nRu": "палитра (тёмная/светлая), раскладка, стили панели отладки"
+    },
+    {
+     "p": "mini-apps/apps/pagefx/app.json",
+     "k": "add",
+     "n": "app passport 1.0.0",
+     "nRu": "паспорт приложения 1.0.0"
+    },
+    {
+     "p": "mini-apps/apps/pagefx/strings.tsv",
+     "k": "add",
+     "n": "en/ru labels for the page and the debug panel",
+     "nRu": "надписи en/ru для страницы и панели отладки"
+    },
+    {
+     "p": "mini-apps/apps/pagefx/icon.png",
+     "k": "add",
+     "n": "512×512 icon: circuit traces, hole and shards",
+     "nRu": "значок 512×512: дорожки платы, дыра и обломки"
+    },
+    {
+     "p": "mini-apps/apps.json",
+     "k": "edit",
+     "n": "pagefx tile first in the list",
+     "nRu": "плитка pagefx первой в списке"
+    },
+    {
+     "p": "mini-apps/README.md",
+     "k": "edit",
+     "n": "apps table row for pagefx",
+     "nRu": "строка pagefx в таблице приложений"
+    },
+    {
+     "p": "tools/make_app_icons.ps1",
+     "k": "edit",
+     "n": "pagefx icon section",
+     "nRu": "раздел значка pagefx"
+    }
+   ]
+  },
+  {
    "id": "home-fx-unlimited-tumble-pull",
    "date": "2026-12-23",
    "area": "home",
