@@ -11,15 +11,15 @@
    "w": "small",
    "title": "Page background mini app: the background works on a phone, the page keeps only the heading and the debug panel; the main page debug shows engine fps only",
    "titleRu": "Мини-приложение фона: фон работает на телефоне, на странице остались только заголовок и панель отладки; в отладке главной — только fps движка",
-   "note": "The phone switch-off moved from the script into a canvas mark: home page canvas has data-phone-off=1 (there the shader shares the GPU with the engine card), the mini app canvas does not, so on a phone the background runs in the mini app. The mini app page lost the lead text, the three cards and the footer — only the heading bar and the debug panel remain (all eleven burst parameters and Defaults). On the main page the corner debug button is back with one row — engine fps; the background row, the eleven background fields and the reset button are gone from it (they live in the mini app).",
-   "noteRu": "Выключение на телефоне переехало из скрипта в пометку холста: холст главной страницы помечен data-phone-off=1 (там шейдер делит видеоядро с карточкой движка), у холста мини-приложения пометки нет, поэтому на телефоне фон работает в мини-приложении. Страница мини-приложения лишилась вводного текста, трёх карточек и подвала — остались только шапка с заголовком и панель отладки (все одиннадцать параметров взрыва и «По умолчанию»). На главной кнопка отладки в углу вернулась с одной строкой — fps движка; строки «Фон», одиннадцати полей фона и кнопки сброса в ней больше нет (они в мини-приложении).",
+   "note": "On a phone the background switch-off now depends on the page, not on the canvas mark: the shader is turned off only where the page has the engine card (#enginescene, i.e. the main page where the GPU is shared with the engine); in the mini app there is no engine, so the background runs on a phone. The mini app page lost the lead text, the three cards and the footer — only the heading bar and the debug panel remain (all eleven burst parameters and Defaults). The debug panel wiring in app.js runs only where the eleven fields exist, so it no longer fights the main page button (two handlers on one #dbgbtn opened and closed the list at once). Both pages load app.js?v=1.0.2 to get past the browser cache that kept the old phone switch-off. On the main page the corner debug button has one row — engine fps; the background row, the eleven background fields and the reset button are gone from it (they live in the mini app).",
+   "noteRu": "На телефоне выключение фона теперь зависит от страницы, а не от пометки холста: шейдер выключается только там, где на странице есть карточка движка (#enginescene, то есть главная, где видеоядро делится с движком); в мини-приложении движка нет, поэтому фон работает на телефоне. Страница мини-приложения лишилась вводного текста, трёх карточек и подвала — остались только шапка с заголовком и панель отладки (все одиннадцать параметров взрыва и «По умолчанию»). Подключение панели отладки в app.js срабатывает только там, где есть одиннадцать полей, поэтому оно больше не спорит с кнопкой главной (два обработчика на одном #dbgbtn открывали и тут же закрывали список). Обе страницы подключают app.js?v=1.0.2, чтобы обойти кэш браузера, в котором оставалось старое выключение на телефоне. На главной кнопка отладки в углу с одной строкой — fps движка; строки «Фон», одиннадцати полей фона и кнопки сброса в ней больше нет (они в мини-приложении).",
    "depends": ["home-fx-mini-app"],
    "files": [
     {
      "p": "index.html",
      "k": "edit",
-     "n": "canvas marked data-phone-off; debug button restored with the engine fps row only (no background row, fields or reset)",
-     "nRu": "холст помечен data-phone-off; кнопка отладки возвращена только со строкой fps движка (без строки фона, полей и сброса)"
+     "n": "debug button restored with the engine fps row only (no background row, fields or reset); pagefx script loaded with ?v=1.0.2",
+     "nRu": "кнопка отладки возвращена только со строкой fps движка (без строки фона, полей и сброса); скрипт pagefx подключается с ?v=1.0.2"
     },
     {
      "p": "strings.tsv",
@@ -30,14 +30,14 @@
     {
      "p": "mini-apps/apps/pagefx/app.js",
      "k": "edit",
-     "n": "phone switch-off only when the canvas has data-phone-off; otherwise the background runs on a phone",
-     "nRu": "выключение на телефоне только при data-phone-off у холста; иначе фон работает на телефоне"
+     "n": "phone switch-off only when the page has the engine card (#enginescene) — the mini app runs on a phone; debug panel wiring only where the eleven fields exist (one handler on the main page)",
+     "nRu": "выключение на телефоне только там, где на странице есть карточка движка (#enginescene) — в мини-приложении фон работает на телефоне; панель отладки подключается только при наличии одиннадцати полей (на главной обработчик один)"
     },
     {
      "p": "mini-apps/apps/pagefx/index.html",
      "k": "edit",
-     "n": "lead text, cards and footer removed: heading and debug panel only",
-     "nRu": "вводный текст, карточки и подвал убраны: только заголовок и панель отладки"
+     "n": "lead text, cards and footer removed: heading and debug panel only; app.js?v=1.0.2",
+     "nRu": "вводный текст, карточки и подвал убраны: только заголовок и панель отладки; app.js?v=1.0.2"
     },
     {
      "p": "mini-apps/apps/pagefx/app.css",
@@ -48,8 +48,8 @@
     {
      "p": "mini-apps/apps/pagefx/app.json",
      "k": "edit",
-     "n": "version 1.0.1",
-     "nRu": "версия 1.0.1"
+     "n": "version 1.0.2",
+     "nRu": "версия 1.0.2"
     },
     {
      "p": "mini-apps/apps/pagefx/strings.tsv",
