@@ -5,6 +5,67 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-fx-mini-app-phone",
+   "date": "2026-12-23",
+   "area": "home",
+   "w": "small",
+   "title": "Page background mini app: the background works on a phone, the page keeps only the heading and the debug panel; the main page debug shows engine fps only",
+   "titleRu": "Мини-приложение фона: фон работает на телефоне, на странице остались только заголовок и панель отладки; в отладке главной — только fps движка",
+   "note": "The phone switch-off moved from the script into a canvas mark: home page canvas has data-phone-off=1 (there the shader shares the GPU with the engine card), the mini app canvas does not, so on a phone the background runs in the mini app. The mini app page lost the lead text, the three cards and the footer — only the heading bar and the debug panel remain (all eleven burst parameters and Defaults). On the main page the corner debug button is back with one row — engine fps; the background row, the eleven background fields and the reset button are gone from it (they live in the mini app).",
+   "noteRu": "Выключение на телефоне переехало из скрипта в пометку холста: холст главной страницы помечен data-phone-off=1 (там шейдер делит видеоядро с карточкой движка), у холста мини-приложения пометки нет, поэтому на телефоне фон работает в мини-приложении. Страница мини-приложения лишилась вводного текста, трёх карточек и подвала — остались только шапка с заголовком и панель отладки (все одиннадцать параметров взрыва и «По умолчанию»). На главной кнопка отладки в углу вернулась с одной строкой — fps движка; строки «Фон», одиннадцати полей фона и кнопки сброса в ней больше нет (они в мини-приложении).",
+   "depends": ["home-fx-mini-app"],
+   "files": [
+    {
+     "p": "index.html",
+     "k": "edit",
+     "n": "canvas marked data-phone-off; debug button restored with the engine fps row only (no background row, fields or reset)",
+     "nRu": "холст помечен data-phone-off; кнопка отладки возвращена только со строкой fps движка (без строки фона, полей и сброса)"
+    },
+    {
+     "p": "strings.tsv",
+     "k": "edit",
+     "n": "labels home.debug, home.debug.engine, home.debug.fps",
+     "nRu": "надписи home.debug, home.debug.engine, home.debug.fps"
+    },
+    {
+     "p": "mini-apps/apps/pagefx/app.js",
+     "k": "edit",
+     "n": "phone switch-off only when the canvas has data-phone-off; otherwise the background runs on a phone",
+     "nRu": "выключение на телефоне только при data-phone-off у холста; иначе фон работает на телефоне"
+    },
+    {
+     "p": "mini-apps/apps/pagefx/index.html",
+     "k": "edit",
+     "n": "lead text, cards and footer removed: heading and debug panel only",
+     "nRu": "вводный текст, карточки и подвал убраны: только заголовок и панель отладки"
+    },
+    {
+     "p": "mini-apps/apps/pagefx/app.css",
+     "k": "edit",
+     "n": "card and lead styles removed, safe-area offsets for the debug button",
+     "nRu": "стили карточек и вводного текста убраны, отступы безопасных зон для кнопки отладки"
+    },
+    {
+     "p": "mini-apps/apps/pagefx/app.json",
+     "k": "edit",
+     "n": "version 1.0.1",
+     "nRu": "версия 1.0.1"
+    },
+    {
+     "p": "mini-apps/apps/pagefx/strings.tsv",
+     "k": "edit",
+     "n": "text-card labels removed",
+     "nRu": "надписи текстовых карточек убраны"
+    },
+    {
+     "p": "mini-apps/README.md",
+     "k": "edit",
+     "n": "pagefx row updated",
+     "nRu": "строка pagefx обновлена"
+    }
+   ]
+  },
+  {
    "id": "home-fx-mini-app",
    "date": "2026-12-23",
    "area": "home",
