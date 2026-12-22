@@ -1,9 +1,23 @@
 {
  "version": 1,
- "updated": "2026-12-22",
+ "updated": "2026-12-23",
  "note": "События журнала: даты сайта — из истории git, даты серверной и модельной части — по файлам на диске (в git их нет). Смысл, файлы и зависимости — вручную. Новое событие = новый объект в events (id, date, area, w, title/titleRu, note/noteRu, depends, files[].p/.k/.n/.nRu). k: add | edit | del | move. w: core (очень важное — меняет сам подход к разработке) | big (важное) | small (мелкое). depends: id событий, на которые это опирается.",
  "parts": ["apps/game-engine.json"],
  "events": [
+  {
+   "id": "home-fx-mask-scroll",
+   "date": "2026-12-23",
+   "area": "home",
+   "w": "big",
+   "title": "Background shader: a mask of page objects and a scroll shift",
+   "titleRu": "Фоновый шейдер: маска объектов страницы и смещение при прокрутке",
+   "note": "The graphite background now knows where the page content lies. A screen-space mask is assembled: white text glyphs, opaque blocks (cards, buttons, tiles, icons, the engine frame) and the left and right screen edges (top and bottom are left alone). The shader cuts the graphite along the mask and lights a glowing rim around its border, while the energy under it gets a little brighter. The mask is rebuilt on scroll, resize and DOM changes (language, theme, loaded tiles). Page scroll is passed to the shader as a shift (uScroll, in viewport heights): the graphite moves with the page and the energy layer lags behind a little, so scrolling reads as depth instead of a frozen window. The debug canvas is exposed as PageFx.mask.",
+   "noteRu": "Фоновый шейдер графита теперь знает, где лежит содержимое страницы. В экранных координатах собирается маска: белые буквы текста, непрозрачные блоки (карточки, кнопки, плитки, значки, рамка движка) и левый с правым края экрана (верх и низ не трогаются). По маске шейдер снимает графит и зажигает светящийся венчик по границе, а энергия под ней становится чуть ярче. Маска пересобирается при прокрутке, смене размера и правках DOM (язык, тема, загруженные плитки). Прокрутка страницы уходит в шейдер смещением (uScroll, в высотах экрана): графит едет вместе со страницей, слой энергии немного отстаёт — прокрутка читается как глубина, а не как неподвижное окно. Отладочный холст — PageFx.mask.",
+   "depends": [],
+   "files": [
+    { "p": "index.html", "k": "edit", "n": "background shader: page object mask (text, opaque blocks, left/right screen edges), glowing rim, graphite cut, scroll shift uniform", "nRu": "фоновый шейдер: маска объектов страницы (текст, непрозрачные блоки, края экрана слева и справа), светящийся венчик, снятие графита, смещение прокрутки" }
+   ]
+  },
   {
    "id": "home-engine-load-gyro",
    "date": "2026-12-22",
