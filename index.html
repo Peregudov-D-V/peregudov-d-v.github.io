@@ -27,6 +27,7 @@
   --lnk:#6aa9e6; --ghost:#2b323c; --ghost2:#333b47; --ghostTx:#fff; --dis:#39414d;
   --dot:#5a6470; --ok:#3fbf7f; --bad:#c0575f;
   --tile:#1f242c; --tileimg:#0f1216; --mtc:#101317;
+  --eng-bg:#272c34; --eng-tx:#eef2f7; --eng-tx2:#b9c4d2; --eng-line:#3c4657; --eng-line2:#7089ac;
 }
 html[data-theme="light"]{
   color-scheme:light;
@@ -37,6 +38,7 @@ html[data-theme="light"]{
   --lnk:#1c69b8; --ghost:#e8edf4; --ghost2:#dfe5ee; --ghostTx:#1b2330; --dis:#dfe4ec;
   --dot:#98a3b0; --ok:#17a35c; --bad:#c0393f;
   --tile:#f5f8fc; --tileimg:#e8edf4; --mtc:#f4f6fa;
+  --eng-bg:#272c34; --eng-tx:#eef2f7; --eng-tx2:#b9c4d2; --eng-line:#3c4657; --eng-line2:#7089ac;
 }
 
 *{box-sizing:border-box}
@@ -82,6 +84,21 @@ h1{margin:0 0 4px;font-size:26px;letter-spacing:-.3px;line-height:1.25}
 .tile .ic .dot{position:absolute;top:-3px;right:-3px}
 .tile span{font-size:12.5px;font-weight:600;line-height:1.25;text-align:center;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* карточка движка: холст-фон (рисует скрипт внизу), всегда тёмная, как экран;
+   шейдер не поднялся — холст скрыт, остаётся серый фон --eng-bg */
+.card-engine{position:relative;overflow:hidden;padding:22px 22px 20px;background:var(--eng-bg);
+  border-color:var(--eng-line);color:var(--eng-tx)}
+.card-engine:hover{border-color:var(--eng-line2)}
+.card-engine .efx{position:absolute;left:0;top:0;width:100%;height:100%;display:block;z-index:0;pointer-events:none}
+.card-engine::after{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(6,8,12,.76) 0%,rgba(6,8,12,.5) 42%,rgba(6,8,12,.08) 72%,rgba(6,8,12,0) 100%)}
+.card-engine .etxt{position:relative;z-index:1;display:block}
+.card-engine .t{font-size:20px;letter-spacing:-.3px;margin-bottom:7px;text-shadow:0 1px 14px rgba(0,0,0,.65)}
+.card-engine .d{color:var(--eng-tx2);max-width:54ch;margin-bottom:13px;text-shadow:0 1px 10px rgba(0,0,0,.55)}
+.card-engine .echips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.card-engine .echips i{font-style:normal;font-size:11px;letter-spacing:.07em;text-transform:uppercase;
+  padding:3px 9px;border-radius:999px;color:var(--eng-tx2);background:rgba(10,14,20,.55);
+  border:1px solid rgba(255,255,255,.12)}
 a{color:var(--lnk)}
 @media (max-width:560px){.top{flex-wrap:wrap}.top .l{flex:1 1 100%}.who{width:100%;justify-content:flex-start}}
 </style>
@@ -101,10 +118,14 @@ a{color:var(--lnk)}
 
   <p class="sec" data-i18n="home.sec.projects">Projects</p>
 
-  <a class="card" id="enginecard" href="mini-apps/apps/game-engine/">
-    <div class="t" data-i18n="home.engine">Game engine</div>
-    <div class="d" data-i18n="home.engine.desc">A browser graphics engine written from scratch on WebGPU: real-time ray tracing in WGSL shaders, analytic shapes and polygonal models with a BVH tree, a frame-cost model that decides how to split the scene, and four render passes that make one picture. Runs on a phone and on a monitor — no install, one click.</div>
-    <span class="go" data-i18n="home.engine.open">Open engine</span>
+  <a class="card card-engine" id="enginecard" href="mini-apps/apps/game-engine/">
+    <canvas class="efx" id="enginefx" aria-hidden="true"></canvas>
+    <div class="etxt">
+      <div class="t" data-i18n="home.engine">Game engine</div>
+      <div class="d" data-i18n="home.engine.desc">A browser graphics engine written from scratch on WebGPU: real-time ray tracing in WGSL shaders, analytic shapes and polygonal models with a BVH tree, a frame-cost model that decides how to split the scene, and four render passes that make one picture. Runs on a phone and on a monitor — no install, one click.</div>
+      <div class="echips"><i>WebGPU</i><i>WGSL</i><i>BVH</i><i>Ray tracing</i></div>
+      <span class="go" data-i18n="home.engine.open">Open engine</span>
+    </div>
   </a>
 
   <div class="card" id="admincard" hidden>
@@ -324,6 +345,606 @@ a{color:var(--lnk)}
   renderState();
   refresh();
   setInterval(refresh, 30000);   // раз в полминуты проверяем сервер заново
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+
+  // ===== фон карточки «Игровой движок»: WebGL2, два слоя и блум =====
+  // Верхний слой — графит, нижний — энергия, которая светится под ним.
+  // Пока мышь двигается, она прожигает графит, а от неё бьют молнии: чем быстрее
+  // движение, тем шире ожог, длиннее и толще молнии. Сорванный графит разлетается
+  // пылью, потом зарастает обратно. Сверху — блум, чтобы светилось по-неоновому.
+  // Не поднялось (нет WebGL2, шейдер не собрался, контекст потерян) — холст
+  // прячется, остаётся просто серый фон карточки (--eng-bg).
+  var card = document.getElementById('enginecard');
+  var cv = document.getElementById('enginefx');
+  if (!card || !cv || !cv.getContext) return;
+
+  function grey() { try { cv.style.display = 'none'; } catch (e) {} }
+
+  var gl = null;
+  try {
+    gl = cv.getContext('webgl2', {
+      alpha: false, antialias: false, depth: false, stencil: false,
+      premultipliedAlpha: false, powerPreference: 'low-power',
+      preserveDrawingBuffer: /[?&]fxdbg=1/.test(location.search)
+    });
+  } catch (e) { gl = null; }
+  if (!gl) { grey(); return; }
+
+  var reduced = false;
+  try { reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+
+  // ---------------------------------------------------------------- шейдеры
+  var NOISE = [
+    'float hash21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
+    'float vnoise(vec2 p){',
+    '  vec2 i = floor(p), f = fract(p);',
+    '  f = f * f * (3.0 - 2.0 * f);',
+    '  float a = hash21(i), b = hash21(i + vec2(1.0, 0.0)), c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));',
+    '  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);',
+    '}',
+    'float fbm3(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 3; i++){ s += a * vnoise(p); p = p * 2.03 + vec2(17.1, 9.7); a *= 0.5; } return s; }',
+    'float fbm4(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ s += a * vnoise(p); p = p * 2.03 + vec2(17.1, 9.7); a *= 0.5; } return s; }'
+  ].join('\n');
+
+  // полноэкранный треугольник без буфера вершин
+  var VS_FULL = '#version 300 es\n' +
+    'out vec2 vUv;\n' +
+    'void main(){\n' +
+    '  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));\n' +
+    '  vUv = p;\n' +
+    '  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);\n' +
+    '}';
+
+  // квады ожогов и молний: aPos — пиксели кадра, aLoc — угол внутри квада, aMeta — (вид, сила)
+  var VS_SPLAT = '#version 300 es\n' +
+    'layout(location=0) in vec2 aPos;\n' +
+    'layout(location=1) in vec2 aLoc;\n' +
+    'layout(location=2) in vec2 aMeta;\n' +
+    'out vec2 vLoc; out vec2 vMeta;\n' +
+    'void main(){ vLoc = aLoc; vMeta = aMeta; gl_Position = vec4(aPos, 0.0, 1.0); }';
+
+  var FS_SPLAT = `#version 300 es
+precision highp float;
+in vec2 vLoc;
+in vec2 vMeta;
+out vec4 o;
+void main(){
+  float fall, core;
+  if (vMeta.x < 0.5) {
+    float d = length(vLoc);                 // круглый ожог под курсором
+    fall = 1.0 - smoothstep(0.18, 1.0, d);
+    core = 0.0;                             // ожог не светится как молния
+  } else {
+    float d = abs(vLoc.y);                  // отрезок молнии: поперёк — vLoc.y
+    fall = 1.0 - smoothstep(0.25, 1.0, d);
+    core = pow(max(1.0 - d, 0.0), 3.0);
+  }
+  if (fall <= 0.0) discard;
+  o = vec4(fall * vMeta.y, fall * vMeta.y, core * vMeta.y, fall * vMeta.y);
+}`;
+
+  // поле: r — разрушение, g — жар края, b — молния, a — свежесть пыли
+  var FS_UPD = `#version 300 es
+precision highp float;
+uniform sampler2D uPrev;
+uniform sampler2D uSpl;
+uniform float uDt;
+in vec2 vUv;
+out vec4 o;
+void main(){
+  vec4 p = texture(uPrev, vUv);
+  vec4 s = texture(uSpl, vUv);
+  float dmg  = clamp(max(p.r * exp(-uDt * 0.38), s.r), 0.0, 1.0);
+  float heat = max(p.g * exp(-uDt * 2.4), s.g);
+  float bolt = p.b * exp(-uDt * 8.0) + s.b;
+  float fresh = max(p.a * exp(-uDt * 1.5), s.a);
+  o = vec4(dmg, clamp(heat, 0.0, 1.0), clamp(bolt, 0.0, 2.0), clamp(fresh, 0.0, 1.0));
+}`;
+
+  var FS_CMP = `#version 300 es
+precision highp float;
+uniform sampler2D uField;
+uniform vec2 uRes;
+uniform float uTime;
+in vec2 vUv;
+out vec4 o;
+${NOISE}
+float dmgAt(vec2 uv){ return texture(uField, clamp(uv, vec2(0.002), vec2(0.998))).r; }
+void main(){
+  vec2 uv = vUv;
+  float aspect = uRes.x / uRes.y;
+  vec2 sc = vec2(aspect, 1.0);
+  vec2 p = uv * sc;                               // по высоте 0..1, по ширине 0..aspect
+
+  vec4 F = texture(uField, uv);
+  float dmg = F.r, heat = F.g, bolt = F.b, fresh = F.a;
+
+  // ---- рваный край воронки
+  float wob = fbm4(p * 4.6 + vec2(0.0, uTime * 0.05)) - 0.5;
+  float crumb = vnoise(p * 44.0 + 3.7) - 0.5;
+  float edge = dmg + wob * 0.36 + crumb * 0.09;
+  float hole = smoothstep(0.47, 0.53, edge);      // 1 — графита нет
+  float solid = 1.0 - hole;
+  float char = smoothstep(0.26, 0.50, edge) * solid;
+
+  // ---- верхний слой: графит
+  float blot = fbm3(p * 3.1 + 4.0);
+  vec3 gr = mix(vec3(0.070, 0.074, 0.083), vec3(0.170, 0.176, 0.190), blot);
+  float streak = fbm3(p * vec2(2.4, 150.0) + 11.0);
+  gr += (streak - 0.5) * 0.065;
+  gr += (fbm4(p * 22.0 + 2.3) - 0.5) * 0.050;
+  gr += (vnoise(p * 160.0) - 0.5) * 0.035;
+  float spk = hash21(floor(p * vec2(300.0, 200.0)));
+  gr += step(0.994, spk) * (0.035 + 0.035 * sin(uTime * 1.7 + spk * 90.0)) * vec3(0.72, 0.86, 1.0);
+  float hE = 0.012;
+  float h0 = fbm3(p * 5.0 + 2.0);
+  float hx = fbm3((p + vec2(hE, 0.0)) * 5.0 + 2.0);
+  float hy = fbm3((p + vec2(0.0, hE)) * 5.0 + 2.0);
+  vec3 N = normalize(vec3((h0 - hx) * 8.0, (h0 - hy) * 8.0, 1.0));
+  float dif = max(dot(N, normalize(vec3(-0.45, 0.6, 0.66))), 0.0);
+  gr *= 0.70 + 0.55 * dif;
+  float shc = uv.x * 0.82 + uv.y * 0.42 - 0.44 - 0.07 * sin(uTime * 0.33);
+  gr += exp(-shc * shc * 17.0) * vec3(0.040, 0.055, 0.080);
+  gr = mix(gr, gr * 0.30 + vec3(0.040, 0.024, 0.016), char * 0.9);
+
+  // ---- нижний слой: энергия под графитом
+  vec2 q = p * 2.0 + vec2(0.0, -uTime * 0.10);
+  vec2 wq = vec2(fbm3(q + uTime * 0.06), fbm3(q + vec2(5.2, 1.3) - uTime * 0.05));
+  float pl = fbm4(q + wq * 1.7);
+  float rid = abs(fbm3(q * 1.9 + wq * 2.5) - 0.5) * 2.0;
+  rid = pow(clamp(1.0 - rid, 0.0, 1.0), 3.0);
+  vec3 eDeep = vec3(0.012, 0.070, 0.170);
+  vec3 eMid  = vec3(0.040, 0.400, 0.880);
+  vec3 eHot  = vec3(0.640, 0.940, 1.000);
+  vec3 en = mix(eDeep, eMid, smoothstep(0.16, 0.76, pl + 0.20 * wq.x));
+  en += eHot * rid * 0.52;
+  en *= 0.58 + 0.58 * (0.75 + 0.25 * sin(uTime * 1.15 + pl * 7.0));
+  en *= 0.86 + 0.80 * heat;
+  float ep = vnoise(p * 58.0 + vec2(uTime * 0.35, -uTime * 0.62));
+  en += eHot * smoothstep(0.88, 1.0, ep) * 0.70;
+
+  // ---- молнии: тонкая яркая нить и ореол
+  float arc = clamp(bolt, 0.0, 1.6);
+  vec3 arcCol = vec3(0.55, 0.82, 1.0) * pow(arc, 1.5) * 1.25 + vec3(1.0) * pow(arc, 3.2) * 1.2;
+
+  // ---- пыль: сорванный графит летит наружу от воронки и тает
+  float age = clamp(1.0 - fresh, 0.0, 1.0);
+  float dust = 0.0, sparks = 0.0;
+  vec3 dustCol = vec3(0.6, 0.64, 0.7);
+  if (fresh > 0.01) {
+    // «наружу» — по градиенту поля на трёх масштабах (близко и далеко от края)
+    float gx = 0.0, gy = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float rr = 0.03 * pow(2.0, float(i));
+      gx += dmgAt(uv + vec2(rr, 0.0)) - dmgAt(uv - vec2(rr, 0.0));
+      gy += dmgAt(uv + vec2(0.0, rr)) - dmgAt(uv - vec2(0.0, rr));
+    }
+    vec2 outDir = -vec2(gx, gy);
+    outDir /= max(length(outDir), 1e-5);
+
+    float shift = 0.02 + age * 0.20;
+    vec2 suv = uv - outDir * shift;                // воронка, сдвинутая наружу
+    float edge2 = dmgAt(suv) + wob * 0.36 + crumb * 0.09;
+    float shell = smoothstep(0.30, 0.50, edge2) * mix(0.35, 1.0, solid);
+    vec2 dp = (suv * sc) * 29.0;
+    float gn = vnoise(dp + vec2(uTime * 1.1, -uTime * 0.7)) * 0.60 + vnoise(dp * 2.7 - 5.0 + uTime * 0.4) * 0.40;
+    float flake = smoothstep(0.36, 0.74, gn);
+    float fade = fresh * sqrt(fresh);
+    dust = shell * (0.55 + 0.45 * flake) * fade;
+    float hsp = hash21(floor(dp * 1.4) + floor(uTime * 14.0) * 0.37);
+    sparks = step(0.982, hsp) * shell * fade;
+    dustCol = mix(vec3(0.42, 0.44, 0.49), vec3(1.0, 1.0, 1.0), gn * flake);
+    dustCol += vec3(0.65, 0.33, 0.12) * smoothstep(0.45, 0.95, heat) * flake;
+  }
+
+  // ---- сборка
+  vec3 col = mix(en, gr, solid);
+  float rim = exp(-pow((edge - 0.50) * 22.0, 2.0));
+  vec3 ember = mix(vec3(1.0, 0.46, 0.13), vec3(0.80, 0.94, 1.0), smoothstep(0.30, 0.95, heat) * 0.6);
+  col += ember * rim * (0.30 + 1.15 * heat);
+  col += arcCol;
+  col = mix(col, dustCol, clamp(dust, 0.0, 0.92));
+  col += vec3(1.0, 0.72, 0.42) * sparks * 1.6;
+
+  float vg = 1.0 - smoothstep(0.55, 1.18, length((uv - 0.5) * vec2(1.05, 1.35)));
+  col *= mix(0.58, 1.0, vg);
+  o = vec4(max(col, 0.0), 1.0);
+}`;
+
+  var FS_BRT = `#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform vec2 uPx;
+in vec2 vUv;
+out vec4 o;
+void main(){
+  vec3 c = texture(uTex, vUv + uPx * vec2(-0.5, -0.5)).rgb
+         + texture(uTex, vUv + uPx * vec2( 0.5, -0.5)).rgb
+         + texture(uTex, vUv + uPx * vec2(-0.5,  0.5)).rgb
+         + texture(uTex, vUv + uPx * vec2( 0.5,  0.5)).rgb;
+  c *= 0.25;
+  float br = max(c.r, max(c.g, c.b));
+  o = vec4(c * smoothstep(0.55, 0.90, br), 1.0);
+}`;
+
+  var FS_BLR = `#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform vec2 uDir;
+in vec2 vUv;
+out vec4 o;
+void main(){
+  vec3 s = texture(uTex, vUv).rgb * 0.2270270;
+  s += (texture(uTex, vUv + uDir * 1.3846).rgb + texture(uTex, vUv - uDir * 1.3846).rgb) * 0.3162162;
+  s += (texture(uTex, vUv + uDir * 3.2308).rgb + texture(uTex, vUv - uDir * 3.2308).rgb) * 0.0702703;
+  o = vec4(s, 1.0);
+}`;
+
+  var FS_FIN = `#version 300 es
+precision highp float;
+uniform sampler2D uScene;
+uniform sampler2D uBloom;
+uniform vec2 uRes;
+uniform float uTime;
+in vec2 vUv;
+out vec4 o;
+${NOISE}
+void main(){
+  vec3 s = texture(uScene, vUv).rgb;
+  vec3 b = texture(uBloom, vUv).rgb;
+  vec3 c = s + b * 1.25;
+  c = c / (1.0 + c * 0.10);
+  vec3 hi = max(c - 0.78, 0.0);
+  c = min(c, vec3(0.78)) + 0.22 * (1.0 - exp(-hi * 1.8));
+  c = pow(clamp(c, 0.0, 1.0), vec3(0.94));
+  c += (hash21(vUv * uRes + uTime) - 0.5) * (1.4 / 255.0);
+  o = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+
+  try {
+    // -------------------------------------------------------------- программы
+    function mkShader(type, src) {
+      var s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        try { console.warn('enginefx: ' + gl.getShaderInfoLog(s)); } catch (e) {}
+        gl.deleteShader(s);
+        return null;
+      }
+      return s;
+    }
+    function mkProg(vs, fs, names) {
+      var v = mkShader(gl.VERTEX_SHADER, vs);
+      var f = mkShader(gl.FRAGMENT_SHADER, fs);
+      if (!v || !f) return null;
+      var p = gl.createProgram();
+      gl.attachShader(p, v);
+      gl.attachShader(p, f);
+      gl.linkProgram(p);
+      gl.deleteShader(v);
+      gl.deleteShader(f);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        try { console.warn('enginefx: ' + gl.getProgramInfoLog(p)); } catch (e) {}
+        gl.deleteProgram(p);
+        return null;
+      }
+      var u = {};
+      for (var i = 0; i < names.length; i++) u[names[i]] = gl.getUniformLocation(p, names[i]);
+      return { p: p, u: u };
+    }
+
+    var P_SPLAT = mkProg(VS_SPLAT, FS_SPLAT, []);
+    var P_UPD = mkProg(VS_FULL, FS_UPD, ['uPrev', 'uSpl', 'uDt']);
+    var P_CMP = mkProg(VS_FULL, FS_CMP, ['uField', 'uRes', 'uTime']);
+    var P_BRT = mkProg(VS_FULL, FS_BRT, ['uTex', 'uPx']);
+    var P_BLR = mkProg(VS_FULL, FS_BLR, ['uTex', 'uDir']);
+    var P_FIN = mkProg(VS_FULL, FS_FIN, ['uScene', 'uBloom', 'uRes', 'uTime']);
+    if (!P_SPLAT || !P_UPD || !P_CMP || !P_BRT || !P_BLR || !P_FIN) { grey(); return; }
+
+    // -------------------------------------------------------------- цели отрисовки
+    var hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    var F1 = null, F2 = null, SP = null, SC = null, B1 = null, B2 = null;
+    var W = 0, H = 0, FW = 0, FH = 0, BW = 0, BH = 0;
+
+    function target(w, h, hi) {
+      var tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (hi && hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      var fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      var ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { tex: tex, fbo: fbo, w: w, h: h, ok: ok };
+    }
+    function drop(t) { if (!t) return; try { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); } catch (e) {} }
+    function dropAll() { drop(F1); drop(F2); drop(SP); drop(SC); drop(B1); drop(B2); F1 = F2 = SP = SC = B1 = B2 = null; }
+
+    function size() {
+      var r = cv.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      var w = Math.max(2, Math.round(r.width * dpr));
+      var h = Math.max(2, Math.round(r.height * dpr));
+      if (w === W && h === H && F1) return;
+      dropAll();
+      W = w; H = h;
+      cv.width = w; cv.height = h;
+      FW = Math.max(48, Math.round(w * 0.5)); FH = Math.max(24, Math.round(h * 0.5));
+      BW = Math.max(24, w >> 2); BH = Math.max(16, h >> 2);
+      for (var attempt = 0; attempt < 2; attempt++) {
+        SC = target(W, H, false);
+        B1 = target(BW, BH, false);
+        B2 = target(BW, BH, false);
+        F1 = target(FW, FH, true);
+        F2 = target(FW, FH, true);
+        SP = target(FW, FH, true);
+        if (F1.ok && F2.ok && SP.ok && SC.ok && B1.ok && B2.ok) break;
+        dropAll();
+        hdr = false;                 // поле не влезло в полтора байта — берём обычные байты
+      }
+      if (!F1) return;
+      if (!ptr.has) { ptr.x = W * 0.7; ptr.y = H * 0.5; }
+    }
+
+    // -------------------------------------------------------------- буфер вершин для ожогов и молний
+    var vao = gl.createVertexArray();
+    var vbo = gl.createBuffer();
+    var MAXV = 900;
+    var vbuf = new Float32Array(MAXV * 6);
+    var vn = 0;
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, vbuf.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 8);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 24, 16);
+    gl.bindVertexArray(null);
+
+    function pushV(px, py, lx, ly, lane, str) {
+      if (vn >= MAXV) return;
+      var o = vn * 6;
+      vbuf[o] = px / W * 2 - 1;
+      vbuf[o + 1] = 1 - py / H * 2;
+      vbuf[o + 2] = lx;
+      vbuf[o + 3] = ly;
+      vbuf[o + 4] = lane;
+      vbuf[o + 5] = str;
+      vn++;
+    }
+    function quad(x0, y0, x1, y1, lane, str) {
+      pushV(x0, y0, -1, -1, lane, str); pushV(x1, y0, 1, -1, lane, str); pushV(x1, y1, 1, 1, lane, str);
+      pushV(x0, y0, -1, -1, lane, str); pushV(x1, y1, 1, 1, lane, str); pushV(x0, y1, -1, 1, lane, str);
+    }
+    function seg(x0, y0, x1, y1, w, str) {
+      var dx = x1 - x0, dy = y1 - y0;
+      var L = Math.sqrt(dx * dx + dy * dy) || 1;
+      var nx = -dy / L * w, ny = dx / L * w;
+      pushV(x0 - nx, y0 - ny, 0, -1, 1, str);
+      pushV(x1 - nx, y1 - ny, 1, -1, 1, str);
+      pushV(x1 + nx, y1 + ny, 1, 1, 1, str);
+      pushV(x0 - nx, y0 - ny, 0, -1, 1, str);
+      pushV(x1 + nx, y1 + ny, 1, 1, 1, str);
+      pushV(x0 + nx, y0 + ny, 0, 1, 1, str);
+    }
+
+    // -------------------------------------------------------------- курсор и молнии
+    var ptr = { x: 0, y: 0, vx: 0, vy: 0, speed: 0, inside: false, has: false, moved: false };
+    var K = 1, ro = false, idle = 0, roamT = 0;
+
+    function onMove(e) {
+      var r = cv.getBoundingClientRect();
+      if (!r.width || !r.height || !W) return;
+      var x = (e.clientX - r.left) * (W / r.width);
+      var y = (e.clientY - r.top) * (H / r.height);
+      var now = (window.performance && performance.now) ? performance.now() : Date.now();
+      if (!ptr.has) { ptr.has = true; ptr.x = x; ptr.y = y; ptr.t = now; }
+      var dx = x - ptr.x, dy = y - ptr.y;
+      var dt = Math.max(4, now - ptr.t);
+      var v = Math.sqrt(dx * dx + dy * dy) / (dt / 1000);
+      ptr.vx = dx; ptr.vy = dy;
+      ptr.speed = ptr.speed * 0.55 + Math.min(v, W * 4) * 0.45;
+      ptr.x = x; ptr.y = y; ptr.t = now;
+      ptr.inside = true; ptr.moved = true;
+      idle = 0; ro = false;
+    }
+    card.addEventListener('pointermove', onMove, { passive: true });
+    card.addEventListener('pointerdown', onMove, { passive: true });
+    card.addEventListener('pointerleave', function () { ptr.inside = false; });
+    card.addEventListener('pointercancel', function () { ptr.inside = false; });
+
+    function bolt(x, y, spd) {
+      var len = (48 + 250 * spd) * K;
+      var segs = 6 + ((Math.random() * 4) | 0);
+      var a;
+      if ((ptr.vx || ptr.vy) && Math.random() < 0.65) a = Math.atan2(-ptr.vy, -ptr.vx) + (Math.random() - 0.5) * 2.1;
+      else a = Math.random() * Math.PI * 2;
+      var w0 = (1.7 + 3.0 * spd) * K;
+      var px = x, py = y;
+      for (var i = 0; i < segs; i++) {
+        a += (Math.random() - 0.5) * 0.85;
+        var sl = len / segs * (0.72 + Math.random() * 0.56);
+        var qx = px + Math.cos(a) * sl, qy = py + Math.sin(a) * sl;
+        seg(px, py, qx, qy, Math.max(2.0 * K, w0 * (1 - 0.5 * i / segs)), 1.0 - 0.2 * i / segs);
+        px = qx; py = qy;
+      }
+    }
+
+    // -------------------------------------------------------------- рисование
+    function full() { gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    function tex(unit, t) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t.tex); }
+    function blur(src, dst, dx, dy) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
+      gl.viewport(0, 0, BW, BH);
+      tex(0, src);
+      gl.uniform2f(P_BLR.u.uDir, dx, dy);
+      full();
+    }
+
+    function frame(dt, tm) {
+      // — что делает курсор
+      var active = false;
+      if (ptr.moved) { active = true; ptr.moved = false; }
+      if (!ptr.inside) {
+        idle += dt;
+        if (idle > 3.5 && !reduced) {
+          // мышь давно не двигали — курсор тихо блуждает сам, чтобы фон жил
+          if (!ro) { ro = true; roamT = 0; ptr.x = W * 0.66; ptr.y = H * 0.5; ptr.speed = 0; ptr.vx = 0; ptr.vy = 0; }
+          roamT += dt;
+          var nx = W * (0.66 + 0.26 * Math.sin(roamT * 0.42));
+          var ny = H * (0.50 + 0.28 * Math.sin(roamT * 0.66 + 1.1));
+          ptr.vx = nx - ptr.x; ptr.vy = ny - ptr.y;
+          var rv = Math.sqrt(ptr.vx * ptr.vx + ptr.vy * ptr.vy) / dt;
+          ptr.speed = ptr.speed * 0.6 + Math.min(rv, W * 2.2) * 0.4;
+          ptr.x = nx; ptr.y = ny;
+          active = true;
+        }
+      }
+      if (!active) ptr.speed *= Math.exp(-dt * 10);
+
+      K = Math.max(0.55, W / 760);
+      var spd = Math.min(1, ptr.speed / (W * 1.55));
+
+      // — ожог под курсором и молнии от него
+      vn = 0;
+      if (active && spd > 0.035) {
+        var rr = (13 + 58 * spd) * K;
+        quad(ptr.x - rr, ptr.y - rr, ptr.x + rr, ptr.y + rr, 0, 0.72 + 0.28 * spd);
+        if (Math.random() < 0.16 + 0.95 * spd) {
+          var nb = 1 + (Math.random() < spd * 0.75 ? 1 : 0) + (Math.random() < spd * 0.4 ? 1 : 0);
+          for (var b = 0; b < nb; b++) bolt(ptr.x, ptr.y, spd);
+        }
+      }
+
+      // — пятно ожогов и молний
+      gl.bindFramebuffer(gl.FRAMEBUFFER, SP.fbo);
+      gl.viewport(0, 0, FW, FH);
+      gl.disable(gl.BLEND);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (vn) {
+        gl.useProgram(P_SPLAT.p);
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, vbuf.subarray(0, vn * 6));
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.drawArrays(gl.TRIANGLES, 0, vn);
+        gl.disable(gl.BLEND);
+        gl.bindVertexArray(null);
+      }
+
+      // — поле разрушения: зарастание и остывание
+      var prev = F1, next = F2;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, next.fbo);
+      gl.viewport(0, 0, FW, FH);
+      gl.useProgram(P_UPD.p);
+      tex(0, prev); gl.uniform1i(P_UPD.u.uPrev, 0);
+      tex(1, SP); gl.uniform1i(P_UPD.u.uSpl, 1);
+      gl.uniform1f(P_UPD.u.uDt, dt);
+      full();
+      F1 = next; F2 = prev;
+
+      // — кадр: графит, свечение, пыль, молнии
+      gl.bindFramebuffer(gl.FRAMEBUFFER, SC.fbo);
+      gl.viewport(0, 0, W, H);
+      gl.useProgram(P_CMP.p);
+      tex(0, F1); gl.uniform1i(P_CMP.u.uField, 0);
+      gl.uniform2f(P_CMP.u.uRes, W, H);
+      gl.uniform1f(P_CMP.u.uTime, tm);
+      full();
+
+      // — блум: яркое в четверть размера и размыть в две стороны дважды
+      gl.bindFramebuffer(gl.FRAMEBUFFER, B1.fbo);
+      gl.viewport(0, 0, BW, BH);
+      gl.useProgram(P_BRT.p);
+      tex(0, SC); gl.uniform1i(P_BRT.u.uTex, 0);
+      gl.uniform2f(P_BRT.u.uPx, 1 / W, 1 / H);
+      full();
+
+      gl.useProgram(P_BLR.p);
+      gl.uniform1i(P_BLR.u.uTex, 0);
+      blur(B1, B2, 1.6 / BW, 0);
+      blur(B2, B1, 0, 1.6 / BH);
+      blur(B1, B2, 3.6 / BW, 0);
+      blur(B2, B1, 0, 3.6 / BH);
+
+      // — на экран: кадр + блум
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, W, H);
+      gl.useProgram(P_FIN.p);
+      tex(0, SC); gl.uniform1i(P_FIN.u.uScene, 0);
+      tex(1, B1); gl.uniform1i(P_FIN.u.uBloom, 1);
+      gl.uniform2f(P_FIN.u.uRes, W, H);
+      gl.uniform1f(P_FIN.u.uTime, tm);
+      full();
+    }
+
+    // -------------------------------------------------------------- цикл и паузы
+    var raf = 0, last = 0, time = 0, running = false, needSize = true, drawn = false;
+
+    function loop(now) {
+      raf = 0;
+      if (!running) return;
+      try {
+        var dt = last ? Math.min(0.05, Math.max(0.001, (now - last) / 1000)) : 0.016;
+        last = now;
+        time += dt;
+        if (needSize) { needSize = false; size(); }
+        if (W && F1) frame(dt, time);
+      } catch (e) { stop(); grey(); return; }
+      raf = requestAnimationFrame(loop);
+    }
+    function start() {
+      if (needSize) { needSize = false; size(); }
+      if (reduced) {
+        if (drawn) return;
+        drawn = true;
+        try { if (W && F1) frame(0.016, 4.2); } catch (e) { grey(); }
+        return;
+      }
+      drawn = true;
+      running = true; last = 0;
+      raf = requestAnimationFrame(loop);
+    }
+    function stop() { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
+
+    var inView = true;
+    function updateRun() {
+      var want = inView && !document.hidden && !!gl;
+      if (want) { if (!running && !(reduced && drawn)) start(); }
+      else if (running) stop();
+    }
+
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () { needSize = true; if (reduced) { drawn = false; if (inView && !document.hidden) start(); } }).observe(cv);
+    } else {
+      window.addEventListener('resize', function () { needSize = true; });
+    }
+    if (window.IntersectionObserver) {
+      new IntersectionObserver(function (es) { inView = !!es[0].isIntersecting; updateRun(); }, { threshold: 0.01 }).observe(card);
+    }
+    document.addEventListener('visibilitychange', updateRun);
+    cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); stop(); grey(); });
+    window.addEventListener('pagehide', stop);
+
+    size();
+    updateRun();
+  } catch (err) {
+    grey();
+  }
 })();
 </script>
 </body>
