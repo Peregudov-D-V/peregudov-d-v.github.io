@@ -605,7 +605,7 @@ a{color:var(--lnk)}
   var CRACKS = `
 float cracks(vec2 p, out float tone){
   vec2 w = vec2(fbm3(p * 6.0 + 1.7), fbm3(p * 6.0 + 8.3)) - 0.5;
-  vec2 q = p * 30.0 + w * 2.4;
+  vec2 q = p * 150.0 + w * 3.0;   // мелкая сетка: клетка ~5 px
   vec2 ip = floor(q), fp = fract(q);
   float f1 = 9.0, f2 = 9.0; vec2 cid = vec2(0.0);
   for (int j = -1; j <= 1; j++) {
@@ -626,7 +626,7 @@ float cracks(vec2 p, out float tone){
   var PCB = `
 float pulseAt(float along, float ph, float t){ return pow(0.5 + 0.5 * sin(along * 3.2 - t * 2.6 + ph * 6.2831), 8.0); }
 vec3 pcbLayer(vec2 p, float t){
-  float G = 11.0;
+  float G = 22.0;   // мельче: дорожки и площадки меньше
   vec2 g = p * G;
   vec2 ic = floor(g);
   float dT = 9.0, dP = 9.0, pl = 0.0;
@@ -650,15 +650,15 @@ vec3 pcbLayer(vec2 p, float t){
       if (eU > 0.5) { d = segD(o, ctr, vec2(0.5, 1.0)); if (d < dT) { dT = d; pl = pulseAt((c.y + o.y) * 0.5, hash21(vec2(21.1, c.x + 0.5)), t); } }
       if (eD > 0.5) { d = segD(o, ctr, vec2(0.5, 0.0)); if (d < dT) { dT = d; pl = pulseAt((c.y + 1.0 - o.y) * 0.5, hash21(vec2(21.1, c.x + 0.5)), t); } }
       float rc = length(o - ctr);
-      float ringR = n > 1.5 ? 0.17 : (n > 0.5 ? 0.21 : 0.0);
-      if (ringR < 0.01 && hash21(c + 9.1) > 0.86) ringR = 0.20;
+      float ringR = n > 1.5 ? 0.20 : (n > 0.5 ? 0.24 : 0.0);
+      if (ringR < 0.01 && hash21(c + 9.1) > 0.86) ringR = 0.22;
       if (ringR > 0.01) dP = min(dP, abs(rc - ringR));
     }
   }
-  float trace = 1.0 - smoothstep(0.030, 0.075, dT);
-  float glow = exp(-dT * 11.0);
-  float pad = 1.0 - smoothstep(0.018, 0.050, dP);
-  float padGlow = exp(-dP * 12.0);
+  float trace = 1.0 - smoothstep(0.045, 0.110, dT);
+  float glow = exp(-dT * 9.0);
+  float pad = 1.0 - smoothstep(0.030, 0.080, dP);
+  float padGlow = exp(-dP * 9.0);
   vec3 gMid = vec3(0.030, 0.400, 0.190);
   vec3 gHot = vec3(0.320, 1.000, 0.600);
   vec3 col = vec3(0.004, 0.013, 0.010);
@@ -734,63 +734,52 @@ ${COMMON}
 ${CRACKS}
 void main(){
   vec2 uv = vUv;
+  // маска — только для экономии: под непрозрачными блоками не считаем и не рисуем
+  // (их всё равно закрасит страница); человек маску не видит
+  if (texture(uMask, uv).r > 0.80) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
+
   float aspect = uRes.x / uRes.y;
   vec2 ps = vec2(uv.x * aspect, uv.y);
   vec2 p = vec2(ps.x, ps.y - uScroll);          // графит едет вместе со страницей
 
   vec3 pcb = texture(uPCB, uv).rgb;
 
-  // ---- серый шершавый графит
+  // ---- серый шершавый графит: в спокойном состоянии ровный однородный фон
   float blot = fbm3(p * 3.1 + 4.0);
-  vec3 gr = mix(vec3(0.095, 0.100, 0.108), vec3(0.225, 0.232, 0.242), blot);
-  gr += (fbm3(p * vec2(2.4, 150.0) + 11.0) - 0.5) * 0.070;
-  gr += (fbm4(p * 22.0 + 2.3) - 0.5) * 0.060;
-  gr += (vnoise(p * 160.0) - 0.5) * 0.045;
-  float hE = 0.012;
-  float h0 = fbm3(p * 6.0 + 2.0);
-  float hx = fbm3((p + vec2(hE, 0.0)) * 6.0 + 2.0);
-  float hy = fbm3((p + vec2(0.0, hE)) * 6.0 + 2.0);
-  vec3 N = normalize(vec3((h0 - hx) * 9.0, (h0 - hy) * 9.0, 1.0));
+  vec3 gr = mix(vec3(0.130, 0.136, 0.144), vec3(0.196, 0.203, 0.214), blot);
+  gr += (fbm3(p * vec2(2.4, 190.0) + 11.0) - 0.5) * 0.055;
+  gr += (fbm4(p * 30.0 + 2.3) - 0.5) * 0.050;
+  gr += (vnoise(p * 240.0) - 0.5) * 0.040;
+  float hE = 0.010;
+  float h0 = fbm3(p * 9.0 + 2.0);
+  float hx = fbm3((p + vec2(hE, 0.0)) * 9.0 + 2.0);
+  float hy = fbm3((p + vec2(0.0, hE)) * 9.0 + 2.0);
+  vec3 N = normalize(vec3((h0 - hx) * 6.0, (h0 - hy) * 6.0, 1.0));
   float dif = max(dot(N, normalize(vec3(-0.45, 0.6, 0.66))), 0.0);
-  gr *= 0.68 + 0.60 * dif;
+  gr *= 0.80 + 0.34 * dif;
 
-  // ---- паутина хаотичных трещин
+  // ---- мелкая паутина хаотичных трещин (клетки ~5 px): тонкие, едва заметные
   float tone;
   float eD = cracks(p, tone);
-  float cr = 1.0 - smoothstep(0.0, 0.085, eD);
-  gr *= 0.82 + 0.36 * tone;
-  vec2 wv = vec2(fbm3(p * 9.0 + 1.3), fbm3(p * 9.0 + 7.7)) - 0.5;
-  float hair = smoothstep(0.024, 0.0, abs(fbm3(p * 19.0 + wv * 4.0) - 0.5));
-  cr = max(cr, hair * 0.55);
-  gr = mix(gr, gr * 0.22, cr);
-  gr += vec3(0.055, 0.060, 0.068) * smoothstep(0.14, 0.075, eD) * (1.0 - cr) * 0.75;
-  // из глубины трещин сочится зелёный свет платы
-  gr += vec3(0.020, 0.300, 0.130) * cr * (0.45 + 0.35 * sin(uTime * 1.3 + tone * 25.0));
-
-  // ---- маска объектов (экранные координаты): текст, блоки, края слева и справа
-  float m0 = texture(uMask, uv).r;
-  vec2 mp = vec2(2.4 / uRes.x, 2.4 / uRes.y);
-  vec2 hp = vec2(6.5 / uRes.x, 6.5 / uRes.y);
-  float mb = (m0 + texture(uMask, uv + vec2(mp.x, 0.0)).r + texture(uMask, uv - vec2(mp.x, 0.0)).r
-                 + texture(uMask, uv + vec2(0.0, mp.y)).r + texture(uMask, uv - vec2(0.0, mp.y)).r) * 0.2;
-  float mh = (texture(uMask, uv + vec2(hp.x, hp.y)).r + texture(uMask, uv + vec2(-hp.x, hp.y)).r
-            + texture(uMask, uv + vec2(hp.x, -hp.y)).r + texture(uMask, uv + vec2(-hp.x, -hp.y)).r) * 0.25;
-  float mk = max(mb, mh * 0.88);
-  float mcut = smoothstep(0.16, 0.60, mk);
-  float mrim = smoothstep(0.02, 0.28, mk) * (1.0 - smoothstep(0.55, 0.95, mk));
+  float cr = 1.0 - smoothstep(0.0, 0.26, eD);
+  vec2 wv = vec2(fbm3(p * 14.0 + 1.3), fbm3(p * 14.0 + 7.7)) - 0.5;
+  float hair = smoothstep(0.030, 0.0, abs(fbm3(p * 95.0 + wv * 6.0) - 0.5));
+  cr = max(cr * 0.72, hair * 0.32);
+  gr = mix(gr, gr * 0.60, cr);
+  // из глубины трещин чуть сочится зелёный свет платы
+  gr += vec3(0.012, 0.080, 0.036) * cr * 0.45;
 
   // ---- дыры от оторванных чешуек (лежат на поверхности, едут с прокруткой)
   float hh = texture(uHole, uv).r;
   vec2 hz = vec2(1.6 / uRes.x, 1.6 / uRes.y);
   float hb = (hh + texture(uHole, uv + vec2(hz.x, 0.0)).r + texture(uHole, uv - vec2(hz.x, 0.0)).r
                  + texture(uHole, uv + vec2(0.0, hz.y)).r + texture(uHole, uv - vec2(0.0, hz.y)).r) * 0.2;
-  float hcut = smoothstep(0.12, 0.55, max(hh, hb * 0.9));
+  float hcut = smoothstep(0.10, 0.50, max(hh, hb * 0.9));
   float hrim = smoothstep(0.02, 0.30, hb) * (1.0 - smoothstep(0.50, 0.95, hb));
 
-  float cut = max(mcut, hcut);
-  float solid = 1.0 - clamp(cut, 0.0, 1.0) * 0.96;
+  float solid = 1.0 - hcut * 0.96;
   vec3 col = mix(pcb * 1.12, gr, solid);
-  col += vec3(0.22, 1.00, 0.52) * max(mrim, hrim) * 0.50;
+  col += vec3(0.22, 1.00, 0.52) * hrim * 0.45;
 
   float vg = 1.0 - smoothstep(0.55, 1.18, length((uv - 0.5) * vec2(1.05, 1.35)));
   col *= mix(0.62, 1.0, vg);
@@ -808,17 +797,16 @@ uniform vec2 uRes;         // экран, CSS px
 uniform float uDt;
 uniform float uTime;
 uniform float uScroll;     // прокрутка, CSS px
-uniform float uMouseOn;
-uniform float uRadius;
-uniform float uBurst;
-uniform vec2 uMouse;
-uniform vec2 uMouseVel;
+uniform float uPress;      // 1 — идёт импульс от нажатия
+uniform float uPulseR;     // радиус точки, CSS px
+uniform vec2 uPulse;       // точка нажатия, CSS px
 layout(location=0) out vec4 oP;
 layout(location=1) out vec4 oV;
 float maskAt(vec2 q){
   vec2 uv = vec2(q.x / uRes.x, 1.0 - q.y / uRes.y);
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
-  return texture(uMask, uv).r;
+  vec4 mc = texture(uMask, uv);
+  return max(mc.r, max(mc.g, mc.b));   // R — блоки, G — текст, B — край экрана
 }
 void main(){
   ivec2 tc = ivec2(gl_FragCoord.xy);
@@ -833,24 +821,21 @@ void main(){
   const float G = 1350.0;
 
   if (st < 0.5) {
-    // лежит на поверхности
+    // лежит на поверхности: импульс получает только при нажатии (событие), не при движении
     px = home.x; py = home.y; z = 0.0; vx = 0.0; vy = 0.0; vz = 0.0; ang = 0.0;
-    if (uMouseOn > 0.5 && maskAt(home) < 0.35) {
-      vec2 d = home - uMouse;
+    if (uPress > 0.5 && maskAt(home) < 0.35) {
+      vec2 d = home - uPulse;
       float dist = length(d);
-      if (dist < uRadius) {
-        float f = 1.0 - dist / uRadius;
-        float sp = clamp(length(uMouseVel) / 900.0, 0.0, 1.5);
-        float pw = f * (0.30 + sp + 0.9 * uBurst);
-        if (pw > 0.10 + fract(seed * 31.7) * 0.12) {
-          vec2 dir = dist > 0.001 ? d / dist : vec2(1.0, 0.0);
-          vec2 tn = vec2(-dir.y, dir.x) * (fract(seed * 7.3) * 2.0 - 1.0);
-          vx = dir.x * (70.0 + 380.0 * pw) + tn.x * 90.0 + uMouseVel.x * 0.30;
-          vy = dir.y * (70.0 + 380.0 * pw) + tn.y * 90.0 + uMouseVel.y * 0.30;
-          vz = 80.0 + 250.0 * pw + fract(seed * 3.9) * 50.0;
-          ang = seed * 6.2831853;
-          st = 1.0;
-        }
+      if (dist < uPulseR) {
+        float f = 1.0 - dist / uPulseR;
+        vec2 dir = dist > 0.001 ? d / dist : vec2(1.0, 0.0);
+        vec2 tn = vec2(-dir.y, dir.x) * (fract(seed * 7.3) * 2.0 - 1.0);
+        float sp = (55.0 + 290.0 * f) * (0.75 + fract(seed * 5.1) * 0.55);
+        vx = dir.x * sp + tn.x * 45.0;
+        vy = dir.y * sp + tn.y * 45.0;
+        vz = 70.0 + 200.0 * f + fract(seed * 3.9) * 55.0;
+        ang = seed * 6.2831853;
+        st = 1.0;
       }
     }
   } else if (st < 1.5) {
@@ -902,6 +887,7 @@ precision highp float;
 uniform sampler2D uP;
 uniform sampler2D uV;
 uniform sampler2D uH;
+uniform sampler2D uMask;
 uniform vec2 uRes;
 uniform vec2 uTexSize;
 out vec2 vLoc;
@@ -920,10 +906,16 @@ void main(){
   vec2 l = vec2(cx, cy) * 2.0 - 1.0;
   vLoc = l; vSeed = H.z; vZ = 0.0; vAng = 0.0;
   if (P.w < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // под интерфейсом не рисуем: экономим ресурсы (маска человеку не видна)
+  vec2 muv = vec2(P.x / uRes.x, 1.0 - P.y / uRes.y);
+  if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
+    vec4 mc = textureLod(uMask, muv, 0.0);
+    if (max(mc.r, max(mc.g, mc.b)) > 0.30) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  }
   float z = max(P.z, 0.0);
   float ca = cos(V.w), sa = sin(V.w);
   vec2 r = vec2(l.x * ca - l.y * sa, l.x * sa + l.y * ca);
-  float sz = H.w * (1.0 + z * 0.007);
+  float sz = H.w * min(1.12, 1.0 + z * 0.0012);   // кусочки не больше 5 px
   vec2 sp = vec2(P.x, P.y - z * 0.40) + r * sz;
   vec2 ndc = vec2(sp.x / uRes.x * 2.0 - 1.0, 1.0 - sp.y / uRes.y * 2.0);
   gl_Position = vec4(ndc, 0.0, 1.0);
@@ -963,6 +955,7 @@ void main(){
 precision highp float;
 uniform sampler2D uP;
 uniform sampler2D uH;
+uniform sampler2D uMask;
 uniform vec2 uRes;
 uniform float uScroll;
 uniform vec2 uTexSize;
@@ -981,6 +974,12 @@ void main(){
   vLoc = l; vSeed = H.z; vAlpha = 0.0;
   if (P.w < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec2 home = vec2(H.x, H.y - uScroll);
+  // под интерфейсом не рисуем (маска видна только движку)
+  vec2 muv = vec2(home.x / uRes.x, 1.0 - home.y / uRes.y);
+  if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
+    vec4 mc = textureLod(uMask, muv, 0.0);
+    if (max(mc.r, max(mc.g, mc.b)) > 0.30) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  }
   vec2 sp = home + l * (H.w * 1.04);
   vec2 ndc = vec2(sp.x / uRes.x * 2.0 - 1.0, 1.0 - sp.y / uRes.y * 2.0);
   gl_Position = vec4(ndc, 0.0, 1.0);
@@ -1090,19 +1089,19 @@ void main(){
 
     var P_PCB = mkProg(VS_FULL, FS_PCB, ['uRes', 'uTime', 'uScroll']);
     var P_SCENE = mkProg(VS_FULL, FS_SCENE, ['uMask', 'uHole', 'uPCB', 'uRes', 'uTime', 'uScroll']);
-    var P_PHYS = mkProg(VS_FULL, FS_PHYS, ['uP', 'uV', 'uH', 'uMask', 'uRes', 'uDt', 'uTime', 'uScroll', 'uMouseOn', 'uRadius', 'uBurst', 'uMouse', 'uMouseVel'], ['oP', 'oV']);
-    var P_PART = mkProg(VS_PART, FS_PART, ['uP', 'uV', 'uH', 'uRes', 'uTexSize']);
-    var P_HOLE = mkProg(VS_HOLE, FS_HOLE, ['uP', 'uH', 'uRes', 'uScroll', 'uTexSize']);
+    var P_PHYS = mkProg(VS_FULL, FS_PHYS, ['uP', 'uV', 'uH', 'uMask', 'uRes', 'uDt', 'uTime', 'uScroll', 'uPress', 'uPulse', 'uPulseR'], ['oP', 'oV']);
+    var P_PART = mkProg(VS_PART, FS_PART, ['uP', 'uV', 'uH', 'uMask', 'uRes', 'uTexSize']);
+    var P_HOLE = mkProg(VS_HOLE, FS_HOLE, ['uP', 'uH', 'uMask', 'uRes', 'uScroll', 'uTexSize']);
     var P_BRT = mkProg(VS_FULL, FS_BRT, ['uTex', 'uPx']);
     var P_BLR = mkProg(VS_FULL, FS_BLR, ['uTex', 'uDir']);
     var P_FIN = mkProg(VS_FULL, FS_FIN, ['uScene', 'uBloom', 'uRes', 'uTime']);
     if (!P_PCB || !P_SCENE || !P_PHYS || !P_PART || !P_HOLE || !P_BRT || !P_BLR || !P_FIN) { grey(); return; }
 
     // -------------------------------------------------------------- маска объектов страницы
-    // Белые пятна = непрозрачные места: строки текста (настоящими буквами), блоки с фоном
-    // (карточки, кнопки, плитки, значки, рамка движка) и край экрана слева и справа
-    // (верх и низ не берём). Маска лежит в экранных координатах и пересобирается
-    // при прокрутке и правках страницы; по ней снимается графит и бьются частицы.
+    // В маске три канала: R — непрозрачные блоки (карточки, кнопки, плитки, значки, рамка движка),
+    // G — строки текста (настоящими буквами), B — край экрана слева и справа. Маска живёт
+    // в экранных координатах и обновляется при прокрутке и правках страницы. Человек её не видит:
+    // по ней только считается коллизия частиц и отсекается рендер под блоками (экономия).
     var maskTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, maskTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -1193,11 +1192,14 @@ void main(){
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, MW, MH);
       ctx.setTransform(MW / vw, 0, 0, MH / vh, 0, 0);
-      ctx.fillStyle = '#fff';
       ctx.globalAlpha = 1;
+      // B — край экрана слева и справа (только коллизия)
+      ctx.fillStyle = '#0000ff';
       var ew = Math.max(14, Math.min(38, vw * 0.02));
       ctx.fillRect(0, 0, ew, vh);
       ctx.fillRect(vw - ew, 0, ew, vh);
+      // R — непрозрачные блоки (коллизия + отсечение рендера)
+      ctx.fillStyle = '#ff0000';
       var i, r;
       for (i = 0; i < maskItems.els.length; i++) {
         var it = maskItems.els[i];
@@ -1206,6 +1208,8 @@ void main(){
         if (r.right < 0 || r.bottom < 0 || r.left > vw || r.top > vh) continue;
         maskRound(ctx, r.left, r.top, r.width, r.height, it.rad);
       }
+      // G — текст (только коллизия)
+      ctx.fillStyle = '#00ff00';
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
       for (i = 0; i < maskItems.texts.length; i++) {
@@ -1280,7 +1284,7 @@ void main(){
     // Сетка PW×PH — по пикселю на частицу, каждый пиксель хранит состояние.
     // P: (x, y, z, состояние) — экранные px; V: (vx, vy, vz, угол); H: (дом.x, дом.y, seed, размер).
     // Дом хранится в координатах страницы (плывёт с прокруткой), полёт — в экранных.
-    var PW = 64, PH = 64, NP = PW * PH;
+    var PW = 128, PH = 128, NP = PW * PH;
     var partOn = false, partNeedInit = true, partInitAt = 0, worldHUsed = 0, lVW = 0, lVH = 0;
     var pPair = [null, null], pCur = 0, pHome = null;
     var extF = gl.getExtension('EXT_color_buffer_float');
@@ -1327,12 +1331,11 @@ void main(){
       var vw = Math.max(2, document.documentElement.clientWidth || window.innerWidth || 2);
       var vh = Math.max(2, window.innerHeight || 2);
       var worldH = Math.max(vw * 0.5, document.documentElement.scrollHeight || vh, vh);
-      var cell = Math.max(13, Math.min(30, vh / 36));
       var Hd = new Float32Array(NP * 4), Pd = new Float32Array(NP * 4), Vd = new Float32Array(NP * 4);
       for (var i = 0; i < NP; i++) {
         var hx = Math.random() * vw;
         var hy = Math.random() * worldH;
-        var sz = cell * (0.85 + Math.random() * 0.60);
+        var sz = 1.65 + Math.random() * 0.55;   // радиус 1.65–2.2 px: диаметр не больше 5 px
         Hd[i * 4] = hx; Hd[i * 4 + 1] = hy; Hd[i * 4 + 2] = Math.random(); Hd[i * 4 + 3] = sz;
         Pd[i * 4] = hx; Pd[i * 4 + 1] = hy;
       }
@@ -1368,27 +1371,17 @@ void main(){
       partNeedInit = true;
     }
 
-    // -------------------------------------------------------------- мышь (точка воздействия)
-    var mouse = { x: -9999, y: -9999, vx: 0, vy: 0, t: 0, on: false, burst: 0 };
-    function onMove(e) {
-      var now = (window.performance && performance.now) ? performance.now() : Date.now();
-      var x = e.clientX, y = e.clientY;
-      if (mouse.t) {
-        var dt = (now - mouse.t) / 1000;
-        if (dt > 0.002) {
-          var ivx = (x - mouse.x) / dt, ivy = (y - mouse.y) / dt;
-          mouse.vx = mouse.vx * 0.55 + ivx * 0.45;
-          mouse.vy = mouse.vy * 0.55 + ivy * 0.45;
-        }
-      }
-      mouse.x = x; mouse.y = y; mouse.t = now; mouse.on = true;
+    // -------------------------------------------------------------- точка воздействия (нажатие)
+    // Импульс частицам даёт событие нажатия, а не движение мыши. Позже точку сможет
+    // «нажимать» что-то другое: PageFx.press(x, y, сила) в экранных CSS-пикселях.
+    var press = { x: 0, y: 0, frames: 0, pow: 1 };
+    function fxPress(x, y, power) {
+      press.x = x; press.y = y;
+      press.pow = (power === undefined ? 1 : power);
+      press.frames = 2;
     }
-    function onDown(e) {
-      onMove(e);
-      mouse.burst = (window.performance && performance.now) ? performance.now() : Date.now();
-    }
-    window.addEventListener('pointermove', onMove, { passive: true });
-    window.addEventListener('pointerdown', onDown, { passive: true });
+    PageFx.press = fxPress;
+    window.addEventListener('pointerdown', function (e) { fxPress(e.clientX, e.clientY, 1); }, { passive: true });
 
     // -------------------------------------------------------------- рисование
     function full() { gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); }
@@ -1417,14 +1410,9 @@ void main(){
         }
       }
 
-      var now = (window.performance && performance.now) ? performance.now() : Date.now();
-      var mOn = mouse.on ? 1 : 0;
-      mouse.on = false;
-      var decay = Math.exp(-2.6 * dt);
-      mouse.vx *= decay; mouse.vy *= decay;
-      var mSpeed = Math.sqrt(mouse.vx * mouse.vx + mouse.vy * mouse.vy);
-      var mRadius = 85 + 95 * Math.min(1, mSpeed / 1100);
-      var mBurst = (now - mouse.burst < 140 && mouse.burst) ? 1 : 0;
+      var pOn = 0;
+      if (press.frames > 0) { pOn = 1; press.frames--; }
+      var pR = Math.max(12, 44 * press.pow);   // радиус точки поменьше, CSS px
 
       // — физика частиц (если GPU умеет float-цели)
       if (partOn && pPair[pCur] && worldHUsed > 0) {
@@ -1441,11 +1429,9 @@ void main(){
         gl.uniform1f(P_PHYS.u.uDt, dt);
         gl.uniform1f(P_PHYS.u.uTime, tm);
         gl.uniform1f(P_PHYS.u.uScroll, scrollPx);
-        gl.uniform1f(P_PHYS.u.uMouseOn, mOn);
-        gl.uniform1f(P_PHYS.u.uRadius, mRadius);
-        gl.uniform1f(P_PHYS.u.uBurst, mBurst);
-        gl.uniform2f(P_PHYS.u.uMouse, mouse.x, mouse.y);
-        gl.uniform2f(P_PHYS.u.uMouseVel, mouse.vx, mouse.vy);
+        gl.uniform1f(P_PHYS.u.uPress, pOn);
+        gl.uniform1f(P_PHYS.u.uPulseR, pR);
+        gl.uniform2f(P_PHYS.u.uPulse, press.x, press.y);
         full();
         pCur = 1 - pCur;
       }
@@ -1459,6 +1445,7 @@ void main(){
         gl.useProgram(P_HOLE.p);
         bindT(0, pPair[pCur].p); gl.uniform1i(P_HOLE.u.uP, 0);
         bindT(1, pHome); gl.uniform1i(P_HOLE.u.uH, 1);
+        bindT(2, maskTex); gl.uniform1i(P_HOLE.u.uMask, 2);
         gl.uniform2f(P_HOLE.u.uRes, vw, vh);
         gl.uniform1f(P_HOLE.u.uScroll, scrollPx);
         gl.uniform2f(P_HOLE.u.uTexSize, PW, PH);
@@ -1499,6 +1486,7 @@ void main(){
         bindT(0, pPair[pCur].p); gl.uniform1i(P_PART.u.uP, 0);
         bindT(1, pPair[pCur].v); gl.uniform1i(P_PART.u.uV, 1);
         bindT(2, pHome); gl.uniform1i(P_PART.u.uH, 2);
+        bindT(3, maskTex); gl.uniform1i(P_PART.u.uMask, 3);
         gl.uniform2f(P_PART.u.uRes, vw, vh);
         gl.uniform2f(P_PART.u.uTexSize, PW, PH);
         gl.enable(gl.BLEND);
