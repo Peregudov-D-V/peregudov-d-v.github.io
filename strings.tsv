@@ -3,14 +3,15 @@ home.title	Dmitry Peregudov — project page	Перегудов Дмитрий �
 home.name	Dmitry Vladimirovich Peregudov	Перегудов Дмитрий Владимирович
 home.sub	Project page	Страница проектов
 home.sec.projects	Projects	Проекты
+home.engine	Game engine	Игровой движок
+home.engine.desc	A browser graphics engine written from scratch on WebGPU: real-time ray tracing in WGSL shaders, analytic shapes and polygonal models with a BVH tree, a frame-cost model that decides how to split the scene, and four render passes that make one picture. Runs on a phone and on a monitor — no install, one click.	Графический движок для браузера, написанный с нуля на WebGPU: трассировка лучей в реальном времени в шейдерах WGSL, аналитические формы и полигональные модели с деревом BVH, модель цены кадра, которая сама решает, как делить сцену, и четыре прохода отрисовки, собираемые в одну картинку. Работает и на телефоне, и на мониторе — без установки, в один щелчок.
+home.engine.open	Open engine	Открыть движок
 home.chat.desc	Local AI on a home PC: chat with language models and image generation. The chat works while the PC is on.	Локальный ИИ на домашнем компьютере: чат с языковыми моделями и генерация картинок. Чат работает, пока включён ПК.
-home.state.checking	checking server…	проверяю сервер…
-home.open.chat	Open chat	Открыть чат
 home.admin	Admin	Админка
 home.admin.desc	Service part: system, logs, server commands and people. Shown to the administrator only.	Служебная часть: система, журналы, команды серверу и люди. Показывается только администратору.
 home.open.admin	Open admin	Открыть админку
 home.apps	Mini apps	Мини-приложения
-home.apps.desc	Small apps that run in the browser: no install, no server, no internet. The list comes from the mini-apps repository.	Маленькие приложения, которые работают прямо в браузере: без установки, без сервера и без интернета. Список берётся из репозитория mini-apps.
+home.apps.desc	Small apps that open right in the browser: no install, no extra software — just click the icon.	Маленькие приложения, которые открываются прямо в браузере: без установки и без лишних программ — достаточно нажать на иконку.
 home.app	App	Приложение
 home.app.desc	This page installs on a phone like a normal app — with its own icon and no browser address bar.	Эта страница ставится на телефон как обычное приложение — со своей иконкой и без адресной строки браузера.
 home.install	Install on Android	Установить на Android
@@ -21,4 +22,4 @@ home.state.down	server is not responding — turn on the PC («2. Server» windo
 home.enter	Sign in	Войти
 home.signed	signed in	вход выполнен
 home.acc.title	account settings	настройки аккаунта
-home.desc	Personal project page of Dmitry Peregudov: local AI and Human Messenger and other projects.	Личная страница проектов Перегудова Дмитрия Владимировича: локальный AI and Human Messenger и другие проекты.
+home.desc	Personal project page of Dmitry Peregudov: a browser game engine, local AI and Human Messenger, and mini apps.	Личная страница проектов Перегудова Дмитрия Владимировича: игровой движок для браузера, локальный AI and Human Messenger и мини-приложения.
