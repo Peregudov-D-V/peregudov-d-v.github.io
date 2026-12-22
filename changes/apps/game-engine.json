@@ -5,6 +5,61 @@
  "prefix": ["mini-apps/apps/game-engine/"],
  "events": [
   {
+   "id": "game-engine-home-scene",
+   "date": "2026-12-22",
+   "area": "apps",
+   "w": "big",
+   "title": "Game engine 2.2.0: home scene without wireframes, phone gyro camera, lighter embed",
+   "titleRu": "Игровой движок 2.2.0: сцена для главной без каркасов, камера по гироскопу телефона, лёгкая вставка",
+   "note": "A separate scene for the front page (js/scene/home.js) is built from the test bench: static bodies are marked dynamic: 0, so their primitives are packed once and their tree branches are baked (frozen) and skipped every frame; only three orbiting spheres and the floating cube stay active. The scene carries plain: true: with the edges switch off, wire passes and the rasterizer are never built, wire shaders are not preloaded and renderer.wirePacking stops wire records from being packed at all. Embed defaults are now half resolution, no auto scale and a 75% core limit (duty, can be set by ?duty=); ?gyro=0 turns the sensor off. The orientation sensor orbits the camera around the scene: the neutral pose is the first reading, tilt left-right sets yaw and forward-back sets pitch, with a dead zone (2 degrees) and limits; on iOS the permission is requested by a gesture, which the host page passes in via GE.gyroAsk. In embed the frame stops drawing while the card is off screen (IntersectionObserver), and the version check (syncBuild) is on again: a newer app.json clears the caches and reloads the frame with ?v= once, so the home page picks up engine updates by itself.",
+   "noteRu": "Отдельная сцена для главной (js/scene/home.js) сделана из стенда: неподвижные тела помечены dynamic: 0, поэтому их примитивы кладутся в буфер один раз, а ветви дерева запекаются (frozen) и каждый кадр не обходятся; активны только три сферы на орбитах и парящий куб. У сцены флаг plain: true: при выключенных рёбрах проходы линий и растеризатор не собираются, шейдеры линий не предзагружаются, а renderer.wirePacking вообще не даёт собирать записи каркасов. У вставки теперь по умолчанию половина разрешения, без авто-масштаба и ограничение ядра 75% (duty, задаётся и через ?duty=); ?gyro=0 выключает датчик. Датчик ориентации вращает камеру вокруг сцены: нейтраль — первый отсчёт, наклон влево-вправо ведёт yaw, вперёд-назад — pitch, с мёртвой зоной (2 градуса) и пределами; на iOS разрешение спрашивается жестом, его передаёт родительская страница через GE.gyroAsk. Во вставке кадр не рисуется, пока карточка вне экрана (IntersectionObserver), а сверка версии (syncBuild) снова включена: более новый app.json чистит кеши и один раз перезагружает рамку с ?v=, так что главная сама подхватывает обновления движка.",
+   "depends": ["game-engine-embed"],
+   "files": [
+    {
+     "p": "mini-apps/apps/game-engine/js/scene/home.js",
+     "k": "add",
+     "n": "home scene: static bodies frozen, no wireframes, three orbiting spheres and a floating cube move",
+     "nRu": "сцена для главной: неподвижные тела заморожены, каркасов нет, движутся три сферы на орбитах и парящий куб"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/app.js",
+     "k": "edit",
+     "n": "embed defaults (0.5, no auto, duty 0.75), plain-scene switches, gyro camera with GE.gyroAsk, conditional shader preload, off-screen pause, version reload in embed, version 2.2.0",
+     "nRu": "умолчания вставки (0.5, без авто, duty 0.75), выключатели для plain-сцены, камера по гироскопу с GE.gyroAsk, выборочная предзагрузка шейдеров, пауза вне экрана, перезагрузка по версии во вставке, версия 2.2.0"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/js/gfx/renderer.js",
+     "k": "edit",
+     "n": "wirePacking: wire records are not packed when wires are off",
+     "nRu": "wirePacking: записи каркасов не собираются, когда рёбра выключены"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/index.html",
+     "k": "edit",
+     "n": "scene/home.js connected",
+     "nRu": "подключён scene/home.js"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/strings.tsv",
+     "k": "edit",
+     "n": "labels for the home scene",
+     "nRu": "надписи сцены для главной"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/app.json",
+     "k": "edit",
+     "n": "version 2.2.0",
+     "nRu": "версия 2.2.0"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/README.md",
+     "k": "edit",
+     "n": "embed parameters, home scene, updates and gyro",
+     "nRu": "параметры вставки, сцена для главной, обновления и гироскоп"
+    }
+   ]
+  },
+  {
    "id": "game-engine-embed",
    "date": "2026-12-22",
    "area": "apps",
