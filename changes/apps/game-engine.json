@@ -5,6 +5,49 @@
  "prefix": ["mini-apps/apps/game-engine/"],
  "events": [
   {
+   "id": "game-engine-scenesrc",
+   "date": "2026-12-22",
+   "area": "apps",
+   "w": "big",
+   "title": "Game engine 2.2.1: external scene by address, embed settings from the scene, stronger gyro, fps for the host page",
+   "titleRu": "Игровой движок 2.2.1: внешняя сцена по адресу, настройки вставки из сцены, гироскоп сильнее, fps для страницы-хозяина",
+   "note": "Embed mode can now load a scene script from the host page with ?sceneSrc=/home-scene.js: same origin only, loaded before the scene is chosen and before render settings are computed, and the script registers itself with GE.Scenes.define. A scene definition may carry def.gfx — embed render settings (scale, auto, duty and so on) that the engine applies as defaults, while address parameters still override them. The home scene left the engine and now lives on the home page itself. Gyro camera became stronger: 30 degrees of tilt now turns the camera about half a turn around the scene, 25 degrees changes pitch, dead zone 1.5 degrees. GE.view.stats() exposes the engine frame rate and frame times so the host page can show them in its debug corner.",
+   "noteRu": "Вставка теперь умеет подключать сцену со страницы-хозяина по ?sceneSrc=/home-scene.js: только тот же источник, скрипт грузится до выбора сцены и до расчёта настроек кадра и сам регистрируется через GE.Scenes.define. Описание сцены может нести def.gfx — настройки вставки (scale, auto, duty и прочие), которые движок берёт как умолчания, а параметры адреса их перекрывают. Сцена для главной ушла из движка на саму главную. Гироскоп стал чувствительнее: 30° наклона поворачивают камеру почти на пол-оборота вокруг сцены, 25° меняют подъём, мёртвая зона 1.5°. GE.view.stats() отдаёт частоту и времена кадра движка, чтобы страница-хозяин могла показать их в своём уголке отладки.",
+   "depends": ["game-engine-home-scene"],
+   "files": [
+    {
+     "p": "mini-apps/apps/game-engine/app.js",
+     "k": "edit",
+     "n": "sceneSrc loading (same origin), def.gfx embed settings, stronger gyro, GE.view.stats, version 2.2.1",
+     "nRu": "загрузка sceneSrc (тот же источник), def.gfx в настройках вставки, гироскоп сильнее, GE.view.stats, версия 2.2.1"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/js/scene/home.js",
+     "k": "del",
+     "n": "home scene moved to the home page (home-scene.js)",
+     "nRu": "сцена для главной переехала на главную (home-scene.js)"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/index.html",
+     "k": "edit",
+     "n": "home scene script no longer connected",
+     "nRu": "скрипт сцены для главной больше не подключён"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/app.json",
+     "k": "edit",
+     "n": "version 2.2.1",
+     "nRu": "версия 2.2.1"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/README.md",
+     "k": "edit",
+     "n": "sceneSrc, def.gfx, scene on the host page, stats for the host debug corner",
+     "nRu": "sceneSrc, def.gfx, сцена у страницы-хозяина, stats для уголка отладки"
+    }
+   ]
+  },
+  {
    "id": "game-engine-home-scene",
    "date": "2026-12-22",
    "area": "apps",
