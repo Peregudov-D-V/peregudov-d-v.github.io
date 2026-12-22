@@ -5,6 +5,20 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-fx-pcb-particles",
+   "date": "2026-12-23",
+   "area": "home",
+   "w": "big",
+   "title": "Background remade: green PCB neon below, cracked graphite above, GPU shards on a point impact",
+   "titleRu": "Фон переделан: снизу зелёный неон печатной платы, сверху графит с трещинами, GPU-обломки от точки",
+   "note": "The background shader was rebuilt. The bottom layer is a green neon printed circuit board (trace buses, ring pads, pulses running along the traces) that scrolls with the page. Above it lies a rough gray graphite sheet with a fine procedural web of chaotic cracks (warped Voronoi cells plus hairline cracks) and green light seeping from the cracks. The mouse works as a point impact: every shard-particle inside the radius gets an impulse, flies forward, falls onto the surface, lies for a while, then revives and is pulled back to its home spot. While flying a particle is a flat shard of the crack web and bounces off opaque interface blocks by the page mask; in flight it does not follow page scrolling. All particle data (position, velocity, home spot, state) lives in GPU float textures (64x64 = 4096 particles): the physics runs in a shader pass, holes left in the graphite are drawn on the surface with the same shard shape, and flying shards are drawn as instanced quads. The object mask and its glowing rim stay; the rim and holes now show the PCB neon.",
+   "noteRu": "Фоновый шейдер переделан заново. Нижний слой — зелёный неон печатной платы (шины дорожек, кольца-площадки, бегущие по дорожкам пульсы), он прокручивается вместе со страницей. Поверх — серый шершавый графит с мелкой процедурной паутиной хаотичных трещин (искажённые клетки Вороного плюс волосяные трещинки), из трещин сочится зелёный свет. Мышь действует как точка: каждая чешуйка-частица в радиусе получает импульс, отлетает вперёд, падает на поверхность, лежит, потом оживает и притягивается к родному месту. В полёте частица — плоский обломок сетки трещин, она врезается в непрозрачные блоки интерфейса по маске страницы и не следует за прокруткой. Все данные частиц (положение, скорость, родное место, состояние) живут в float-текстурах на видеокарте (64×64 = 4096 частиц): физика считается шейдером, дыры в графите рисуются на поверхности той же формой обломка, летящие обломки — инстансами. Маска объектов и её светящийся венчик остались; венчик и дыры теперь показывают неон платы.",
+   "depends": ["home-fx-mask-scroll"],
+   "files": [
+    { "p": "index.html", "k": "edit", "n": "background: PCB neon layer, gray graphite with crack web, GPU particle physics (position, velocity, home, state in float textures), shard rendering, holes, collisions by mask", "nRu": "фон: неон платы, серый графит с сеткой трещин, GPU-физика частиц (положение, скорость, дом, состояние в float-текстурах), отрисовка обломков, дыры, столкновения по маске" }
+   ]
+  },
+  {
    "id": "home-fx-mask-scroll",
    "date": "2026-12-23",
    "area": "home",
