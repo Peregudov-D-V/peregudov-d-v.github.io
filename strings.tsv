@@ -6,6 +6,9 @@ home.sec.projects	Projects	Проекты
 home.engine	Game engine	Игровой движок
 home.engine.desc	A browser graphics engine written from scratch on WebGPU: real-time ray tracing in WGSL shaders, analytic shapes and polygonal models with a BVH tree, a frame-cost model that decides how to split the scene, and four render passes that make one picture. Runs on a phone and on a monitor — no install, one click.	Графический движок для браузера, написанный с нуля на WebGPU: трассировка лучей в реальном времени в шейдерах WGSL, аналитические формы и полигональные модели с деревом BVH, модель цены кадра, которая сама решает, как делить сцену, и четыре прохода отрисовки, собираемые в одну картинку. Работает и на телефоне, и на мониторе — без установки, в один щелчок.
 home.engine.open	Open engine	Открыть движок
+home.engine.loading	Starting the engine…	Запуск движка…
+home.engine.failed	The engine did not start	Движок не запустился
+home.engine.retry	Try again	Повторить
 home.debug	Debug	Отладка
 home.debug.engine	Engine	Движок
 home.debug.bg	Background	Фон
