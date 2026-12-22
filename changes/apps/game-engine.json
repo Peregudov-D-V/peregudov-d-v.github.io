@@ -5,6 +5,37 @@
  "prefix": ["mini-apps/apps/game-engine/"],
  "events": [
   {
+   "id": "game-engine-gyrofeed-status",
+   "date": "2026-12-22",
+   "area": "apps",
+   "w": "big",
+   "title": "Game engine 2.2.2: tilt readings from the host page, readiness and failure status for the embed",
+   "titleRu": "Игровой движок 2.2.2: отсчёты наклона от страницы-хозяина, состояние готовности и отказа для вставки",
+   "note": "In embed mode the engine no longer listens to the device orientation sensor itself: the host page (top document) owns the permission and the events and feeds the tilt through GE.gyroFeed(beta, gamma); neutral pose, dead zone, limits and the camera turn stay in the engine. On its own page the engine still uses its sensor via GE.gyroAsk. The host can now ask GE.view.status() and get { ready, failed, kind, scene }: ready turns true once the first frame went through the final (v2) path or the fallback one, failed turns true on a start or frame fault and resets when the engine restarts. This lets the host show a loading cover during shader compilation and a retry message on failure.",
+   "noteRu": "Во вставке движок больше не слушает датчик ориентации сам: разрешение и события держит страница-хозяин (верхний документ) и передаёт наклон через GE.gyroFeed(beta, gamma); нейтраль, мёртвая зона, пределы и поворот камеры остаются в движке. На своей странице движок по-прежнему работает со своим датчиком через GE.gyroAsk. Страница-хозяин может спросить GE.view.status() и получить { ready, failed, kind, scene }: ready становится true, когда первый кадр прошёл финальным (v2) путём или запасным, failed — при сбое запуска или кадра и сбрасывается при перезапуске движка. По этому хозяин показывает заглушку на время сборки шейдеров и надпись с повтором при отказе.",
+   "depends": ["game-engine-scenesrc"],
+   "files": [
+    {
+     "p": "mini-apps/apps/game-engine/app.js",
+     "k": "edit",
+     "n": "GE.gyroFeed for the host page, no own sensor in embed, GE.view.status, ready on first v2/fallback frame, version 2.2.2",
+     "nRu": "GE.gyroFeed для страницы-хозяина, без своего датчика во вставке, GE.view.status, готовность по первому кадру v2/запасного пути, версия 2.2.2"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/app.json",
+     "k": "edit",
+     "n": "version 2.2.2",
+     "nRu": "версия 2.2.2"
+    },
+    {
+     "p": "mini-apps/apps/game-engine/README.md",
+     "k": "edit",
+     "n": "gyroFeed and status for the host page",
+     "nRu": "gyroFeed и status для страницы-хозяина"
+    }
+   ]
+  },
+  {
    "id": "game-engine-scenesrc",
    "date": "2026-12-22",
    "area": "apps",
