@@ -5,6 +5,20 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-fx-charcoal-hp",
+   "date": "2026-12-23",
+   "area": "home",
+   "w": "small",
+   "title": "Background: charcoal shards, ragged blast from per-shard health and resistance, damage and recovery",
+   "titleRu": "Фон: угольные обломки, рваный взрыв через запас прочности и урон чешуек, восстановление",
+   "note": "Detached shards are drawn charcoal (near-black with gray ash, no green rim). The blast no longer has a uniform circle: every attached shard has its own health (0.2..1.1 from its seed), which acts as resistance. A press deals damage f * 1.35 * power (f falls from 1 at the contact point to 0 at the radius): the centre loses everything, farther out only weaker shards break off, so the blast boundary is ragged and the number of detached shards fades with distance. Critical damage (health below zero) turns the excess damage into fly-off force — speed and lift grow with the overflow, so the centre bursts far and high while the edge barely stirs. A shard that survives keeps its damage and heals over time (0.16 per second); a shard that flew away and came back starts at zero health and heals the same way. Health is stored in the z channel of the particle state while attached.",
+   "noteRu": "Оторвавшиеся чешуйки рисуются угольными (почти чёрные с серой золой, без зелёного ореола). Взрыв больше не ровный круг: у каждой прилипшей чешуйки свой запас здоровья (0.2..1.1 от её seed), он же — сопротивление. Нажатие наносит урон f·1.35·сила (f падает от 1 в точке контакта до 0 на радиусе): в центре сносит всё, дальше отваливаются только слабые — край взрыва рваный, а количество оторванных чешуек убывает к радиусу. Критический урон (здоровье ниже нуля) превращает избыток урона в силу отлёта — скорость и подъём растут с избытком, поэтому центр разлетается далеко и высоко, а край едва шевелится. Выжившая чешуйка сохраняет урон и заживает со временем (0.16 в секунду); вернувшаяся после полёта встаёт с нулевым здоровьем и так же восстанавливается. Пока чешуйка прилипла, здоровье хранится в канале z состояния частицы.",
+   "depends": ["home-fx-burst-mask-sync"],
+   "files": [
+    { "p": "index.html", "k": "edit", "n": "charcoal shard shading, per-shard health/resistance, damage with overflow-to-speed, regeneration, ragged blast", "nRu": "угольная отрисовка обломков, здоровье/сопротивление каждой чешуйки, урон с перетоком в скорость, регенерация, рваный взрыв" }
+   ]
+  },
+  {
    "id": "home-fx-burst-mask-sync",
    "date": "2026-12-23",
    "area": "home",
