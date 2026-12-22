@@ -5,6 +5,26 @@
  "prefix": ["mini-apps/apps/game-engine/"],
  "events": [
   {
+   "id": "game-engine-embed",
+   "date": "2026-12-22",
+   "area": "apps",
+   "w": "big",
+   "title": "Game engine: embed view (?embed=1) — the frame alone, settings from the address",
+   "titleRu": "Игровой движок: вид для вставки (?embed=1) — только кадр, настройки из адреса",
+   "note": "The page can now be embedded in an iframe on another page. With ?embed=1 only the frame stays: the header, panels, footer, badges, corners and the fault overlay are hidden (html.embed, set by a tiny script in the head so the chrome never flashes), the page is transparent and the viewport fills the whole frame. The scene and render settings come from the address — ?scene=demo, ?scale=0.5, ?auto=0 — and nothing is written to localStorage: a lock in the store (GE.Store.lock) keeps the embedded frame from overwriting the engine's own saved settings, which live on the same origin. For the same reason migration and the version self-reload are off in embed mode, and saved scene settings are replaced by defaults.",
+   "noteRu": "Страницу теперь можно вставить рамкой (iframe) на другую страницу. С ?embed=1 остаётся только кадр: шапка, панели, подвал, значки, уголки и плашка сбоя скрыты (html.embed; класс ставит короткий скрипт в head, чтобы рамки не мелькали до запуска), страница прозрачна, а поле кадра занимает всю рамку. Сцена и настройки рендера берутся из адреса — ?scene=demo, ?scale=0.5, ?auto=0 — и в localStorage ничего не пишется: замок в хранилище (GE.Store.lock) не даёт вставленному кадру затереть сохранённые настройки самого движка (домен и память общие). По той же причине во вставке выключены миграция и самоперезагрузка по версии, а сохранённые настройки сцены заменяются значениями по умолчанию.",
+   "depends": [],
+   "files": [
+    { "p": "mini-apps/apps/game-engine/app.js", "k": "edit", "n": "EMBED flag, scene/scale/auto from the address, no migration or self-reload in embed, version 2.1.0", "nRu": "признак EMBED, сцена/scale/auto из адреса, без миграции и самоперезагрузки во вставке, версия 2.1.0" },
+    { "p": "mini-apps/apps/game-engine/index.html", "k": "edit", "n": "head script adds the embed class before the page paints", "nRu": "скрипт в head ставит класс embed до отрисовки страницы" },
+    { "p": "mini-apps/apps/game-engine/app.css", "k": "edit", "n": "html.embed: only the frame, transparent page", "nRu": "html.embed: только кадр, прозрачная страница" },
+    { "p": "mini-apps/apps/game-engine/js/core/store.js", "k": "edit", "n": "read-only lock for the embedded frame", "nRu": "замок «только чтение» для вставленного кадра" },
+    { "p": "mini-apps/apps/game-engine/js/ui/panels.js", "k": "edit", "n": "defaultGfx: render settings without the saved ones", "nRu": "defaultGfx: настройки рендера без сохранённых" },
+    { "p": "mini-apps/apps/game-engine/app.json", "k": "edit", "n": "version 2.1.0", "nRu": "версия 2.1.0" },
+    { "p": "mini-apps/apps/game-engine/README.md", "k": "edit", "n": "section on embedding (?embed=1, scene, scale, auto)", "nRu": "раздел про вставку (?embed=1, scene, scale, auto)" }
+   ]
+  },
+  {
    "id": "game-engine-browser-hints",
    "date": "2026-12-15",
    "area": "apps",
