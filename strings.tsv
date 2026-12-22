@@ -21,6 +21,8 @@ home.debug.speed	Speed	Скорость
 home.debug.lift	Lift	Подъём
 home.debug.gravity	Gravity	Гравитация
 home.debug.core	Core	Ядро
+home.debug.pull	Attraction	Притяжение
+home.debug.fric	Friction	Трение
 home.debug.reset	Defaults	По умолчанию
 home.chat.desc	Local AI on a home PC: chat with language models and image generation. The chat works while the PC is on.	Локальный ИИ на домашнем компьютере: чат с языковыми моделями и генерация картинок. Чат работает, пока включён ПК.
 home.admin	Admin	Админка
