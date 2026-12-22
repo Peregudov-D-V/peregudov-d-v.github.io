@@ -5,6 +5,26 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-engine-first",
+   "date": "2026-12-22",
+   "area": "home",
+   "w": "big",
+   "title": "The home page leads with the game engine — the chat moved into the mini apps row",
+   "titleRu": "Главная начинается с игрового движка — чат переехал в ряд мини-приложений",
+   "note": "The project page now opens with the browser game engine as the main card: a short description says what it is (WebGPU from scratch, ray tracing in WGSL shaders, BVH trees, a frame-cost model, four render passes). The AI and Human Messenger card with the big button is gone: the chat is now a tile in the mini apps row with its own drawn icon, and the dot on that icon still tells whether the home PC is answering. The first three tiles are fixed by order: game engine, D&D table, Direct room; everything else follows, and the chat stands right after the Direct room. The order of the list lives in mini-apps/apps.json; the chat tile is assembled by the home page itself, because the chat lives in its own repository.",
+   "noteRu": "Страница проектов теперь открывается игровым движком как главной карточкой: короткое описание говорит, что это (WebGPU с нуля, трассировка лучей в шейдерах WGSL, деревья BVH, модель цены кадра, четыре прохода отрисовки). Карточка AI and Human Messenger с большой кнопкой убрана: чат стал плиткой в ряду мини-приложений со своей нарисованной иконкой, и точка на этой иконке по-прежнему показывает, отвечает ли домашний ПК. Первые три плитки закреплены порядком: игровой движок, D&D: стол мастера, Прямая комната; остальные идут за ними, чат стоит сразу после Прямой комнаты. Порядок списка живёт в mini-apps/apps.json; плитку чата собирает сама главная, потому что чат лежит в своём репозитории.",
+   "depends": [],
+   "files": [
+    { "p": "peregudov-d-v.github.io/index.html", "k": "edit", "n": "game engine card at the top, chat as a tile, tile order and the live dot", "nRu": "карточка игрового движка сверху, чат плиткой, порядок плиток и точка связи" },
+    { "p": "peregudov-d-v.github.io/strings.tsv", "k": "edit", "n": "texts of the engine card and the mini apps block", "nRu": "надписи карточки движка и блока мини-приложений" },
+    { "p": "mini-apps/apps.json", "k": "edit", "n": "tile order: engine, D&D, Direct room first; new description of the engine", "nRu": "порядок плиток: движок, D&D, Прямая комната первыми; новое описание движка" },
+    { "p": "mini-apps/apps/game-engine/app.json", "k": "edit", "n": "engine passport: new description, version 2.0.3", "nRu": "паспорт движка: новое описание, версия 2.0.3" },
+    { "p": "AI-Human-Messenger/icon.png", "k": "add", "n": "chat icon for the tile on the home page", "nRu": "иконка чата для плитки на главной" },
+    { "p": "tools/make_app_icons.ps1", "k": "edit", "n": "draws the chat icon as well", "nRu": "рисует и иконку чата" },
+    { "p": "publish_door.ps1", "k": "edit", "n": "the chat icon goes to the repository with the rest", "nRu": "иконка чата уходит в репозиторий вместе с остальным" }
+   ]
+  },
+  {
    "id": "login-peregudov-d-v",
    "date": "2026-12-07",
    "area": "home",
