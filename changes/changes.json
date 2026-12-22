@@ -5,6 +5,20 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-fx-fine-press",
+   "date": "2026-12-23",
+   "area": "home",
+   "w": "small",
+   "title": "Background: finer scale, uniform calm surface, invisible mask (collision + render culling), impulse on press",
+   "titleRu": "Фон: мельче масштаб, ровная поверхность в покое, невидимая маска (коллизия + отсечение рендера), импульс по нажатию",
+   "note": "The background was tuned: the crack web is now tiny (cells about 5 px) and the PCB traces are twice as fine; in the calm state the graphite is a uniform gray surface with barely visible cracks and no patches. Particles are shards up to 5 px across (128x128 = 16384 particles on the GPU). The interface mask is no longer drawn: it stays as three channels (R — opaque blocks, G — text, B — left/right screen edges) and is used only for particle collision and render culling — the scene shader skips shading under opaque blocks, and shard/hole instances under the mask are not drawn at all (saves GPU time). The point impulse is now triggered by a press event, not by mouse movement, with a smaller radius (44 px): PageFx.press(x, y, power) is the single entry point, pointerdown calls it for now, so later another event can press the point.",
+   "noteRu": "Фон подстроен: паутина трещин стала мелкой (клетки около 5 px), дорожки платы — в два раза мельче; в спокойном состоянии графит — ровная серая поверхность с едва заметными трещинами, без пятен. Частицы — обломки не больше 5 px (128×128 = 16384 частицы на видеокарте). Маска интерфейса больше не рисуется: она осталась в трёх каналах (R — непрозрачные блоки, G — текст, B — край экрана слева и справа) и служит только для коллизии частиц и отсечения рендера — шейдер сцены не считает под непрозрачными блоками, а инстансы обломков и дыр под маской вообще не рисуются (экономия видеокарты). Импульс теперь даёт событие нажатия, а не движение мыши, радиус меньше (44 px): единая точка входа PageFx.press(x, y, сила), сейчас её зовёт pointerdown — позже точку сможет нажимать другое событие.",
+   "depends": ["home-fx-pcb-particles"],
+   "files": [
+    { "p": "index.html", "k": "edit", "n": "finer PCB and crack scales, uniform calm graphite, invisible 3-channel mask for collision and culling, 5 px shards, 16384 particles, PageFx.press", "nRu": "мельче плата и трещины, ровный графит в покое, невидимая 3-канальная маска для коллизии и отсечения, обломки 5 px, 16384 частицы, PageFx.press" }
+   ]
+  },
+  {
    "id": "home-fx-pcb-particles",
    "date": "2026-12-23",
    "area": "home",
