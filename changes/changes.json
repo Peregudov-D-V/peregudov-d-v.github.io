@@ -5,6 +5,25 @@
  "parts": ["apps/game-engine.json"],
  "events": [
   {
+   "id": "home-fx-far-return-speed",
+   "date": "2026-12-26",
+   "area": "home",
+   "w": "small",
+   "title": "Background particles: constant return speed from a distance",
+   "titleRu": "Частицы фона: постоянная скорость возврата издалека",
+   "note": "Returning particles far from home no longer crawl under the 1/d² attraction: beyond a far radius (farR, default 110 px) a particle heads to its home slot at a constant speed (farV, default 350 px/s, no attraction, drag or scroll at that stage). Closer than farR the old model stays: attraction that grows toward home (pull/d², capped by pullMax), height drag and scroll current. Both values are in the debug panel; the long tail of the return (20+ s before) now fits in about 5 s, and a full cycle with health recovery still switches chunks off (about 15 s in the sandbox).",
+   "noteRu": "Возвращающиеся частицы далеко от дома больше не ползут под притяжением 1/d²: дальше дальнего радиуса (farR, по умолчанию 110 px) частица идёт к своему дому с постоянной скоростью (farV, 350 px/с по умолчанию; ни притяжения, ни сопротивления, ни скролла на этом этапе). Ближе farR работает старая модель: притяжение, растущее к дому (pull/d² с потолком pullMax), сопротивление от высоты и течение скролла. Оба значения — в панели отладки; долгий хвост возврата (раньше 20+ с) теперь укладывается примерно в 5 с, а полный цикл с восстановлением здоровья по-прежнему выключает чанки (около 15 с в песочнице).",
+   "depends": ["home-fx-baked-noise-load"],
+   "files": [
+    {"p": "mini-apps/apps/pagefx/app.js", "k": "edit", "n": "return state: far particles (d > farR) move to home at a constant speed farV; attraction, drag and scroll only closer than farR; new farR/farV settings and debug bindings", "nRu": "состояние возврата: далёкие частицы (d > farR) идут домой с постоянной скоростью farV; притяжение, сопротивление и скролл — только ближе farR; новые настройки farR/farV и привязка в отладке"},
+    {"p": "mini-apps/apps/pagefx/index.html", "k": "edit", "n": "far radius and return speed fields in the debug panel, app.js?v=1.1.2", "nRu": "поля дальнего радиуса и скорости возврата в отладке, app.js?v=1.1.2"},
+    {"p": "mini-apps/apps/pagefx/strings.tsv", "k": "edit", "n": "labels for far radius and return speed", "nRu": "надписи дальнего радиуса и скорости возврата"},
+    {"p": "mini-apps/apps/pagefx/app.json", "k": "edit", "n": "version 1.1.2", "nRu": "версия 1.1.2"},
+    {"p": "peregudov-d-v.github.io/index.html", "k": "edit", "n": "pagefx script loaded with ?v=1.1.2", "nRu": "скрипт pagefx подключается с ?v=1.1.2"},
+    {"p": "mini-apps/README.md", "k": "edit", "n": "pagefx row: far particles return at a constant speed", "nRu": "строка pagefx: далёкие частицы возвращаются с постоянной скоростью"}
+   ]
+  },
+  {
    "id": "home-fx-baked-noise-load",
    "date": "2026-12-26",
    "area": "home",
