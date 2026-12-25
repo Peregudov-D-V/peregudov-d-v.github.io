@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title data-i18n="home.title">Dmitry Peregudov — project page</title>
-<meta name="description" content="Personal project page of Dmitry Peregudov: a browser game engine, local AI and Human Messenger, and mini apps.">
+<title data-i18n="home.title">Перегудов Дмитрий Владимирович — страница проектов</title>
+<meta name="description" content="Личная страница проектов Перегудова Дмитрия Владимировича: игровой движок для браузера, локальный AI and Human Messenger и мини-приложения.">
 <meta name="theme-color" content="#101317">
 <script src="/ui/ui.js" data-i18n="strings.tsv"></script>
 <link rel="manifest" href="manifest.json">
@@ -140,8 +140,8 @@ a{color:var(--lnk)}
 <div class="wrap">
   <div class="top">
     <div class="l">
-      <h1 data-i18n="home.name">Dmitry Vladimirovich Peregudov</h1>
-      <p class="role" data-i18n="home.sub">Project page</p>
+      <h1 data-i18n="home.name">Перегудов Дмитрий Владимирович</h1>
+      <p class="role" data-i18n="home.sub">Страница проектов</p>
     </div>
     <div class="who">
       <!-- шапка шаблона: логотип, тема, язык, аккаунт (рисует /ui/ui.js) -->
@@ -149,7 +149,7 @@ a{color:var(--lnk)}
     </div>
   </div>
 
-  <p class="sec" data-i18n="home.sec.projects">Projects</p>
+  <p class="sec" data-i18n="home.sec.projects">Проекты</p>
 
   <a class="card card-engine" id="enginecard" href="mini-apps/apps/game-engine/">
     <!-- живой кадр движка: сцена и её настройки лежат на главной (home-scene.js),
@@ -158,35 +158,35 @@ a{color:var(--lnk)}
     <!-- заглушка на время сборки шейдеров (гаснет, когда движок отдал первый кадр) -->
     <div class="eload" id="engineload" role="status">
       <span class="spin" aria-hidden="true"></span>
-      <span id="engineloadtxt" data-i18n="home.engine.loading">Starting the engine…</span>
-      <button class="eretry" id="engineretry" type="button" data-i18n="home.engine.retry" hidden>Try again</button>
+      <span id="engineloadtxt" data-i18n="home.engine.loading">Запуск движка…</span>
+      <button class="eretry" id="engineretry" type="button" data-i18n="home.engine.retry" hidden>Повторить</button>
     </div>
     <div class="etxt">
-      <div class="t" data-i18n="home.engine">Game engine</div>
-      <div class="d" data-i18n="home.engine.desc">A browser graphics engine written from scratch on WebGPU: real-time ray tracing in WGSL shaders, analytic shapes and polygonal models with a BVH tree, a frame-cost model that decides how to split the scene, and four render passes that make one picture. Runs on a phone and on a monitor — no install, one click.</div>
-      <div class="echips"><i>WebGPU</i><i>WGSL</i><i>BVH</i><i>Ray tracing</i></div>
-      <span class="go" data-i18n="home.engine.open">Open engine</span>
+      <div class="t" data-i18n="home.engine">Игровой движок</div>
+      <div class="d" data-i18n="home.engine.desc">Графический движок для браузера, написанный с нуля на WebGPU: трассировка лучей в реальном времени в шейдерах WGSL, аналитические формы и полигональные модели с деревом BVH, модель цены кадра, которая сама решает, как делить сцену, и четыре прохода отрисовки, собираемые в одну картинку. Работает и на телефоне, и на мониторе — без установки, в один щелчок.</div>
+      <div class="echips"><i>WebGPU</i><i>WGSL</i><i>BVH</i><i data-i18n="home.engine.chip.ray">Трассировка лучей</i></div>
+      <span class="go" data-i18n="home.engine.open">Открыть движок</span>
     </div>
   </a>
 
   <div class="card" id="admincard" hidden>
-    <div class="t"><span class="dot"></span><span data-i18n="home.admin">Admin</span></div>
-    <div class="d" data-i18n="home.admin.desc">Service part: system, logs, server commands and people. Shown to the administrator only.</div>
-    <a class="go" href="AI-Human-Messenger/admin.html" data-i18n="home.open.admin">Open admin</a>
+    <div class="t"><span class="dot"></span><span data-i18n="home.admin">Админка</span></div>
+    <div class="d" data-i18n="home.admin.desc">Служебная часть: система, журналы, команды серверу и люди. Показывается только администратору.</div>
+    <a class="go" href="AI-Human-Messenger/admin.html" data-i18n="home.open.admin">Открыть админку</a>
   </div>
 
   <div class="card" id="appscard" hidden>
-    <div class="t"><span class="dot"></span><span data-i18n="home.apps">Mini apps</span></div>
-    <div class="d" data-i18n="home.apps.desc">Small apps that open right in the browser: no install, no extra software — just click the icon.</div>
+    <div class="t"><span class="dot"></span><span data-i18n="home.apps">Мини-приложения</span></div>
+    <div class="d" data-i18n="home.apps.desc">Маленькие приложения, которые открываются прямо в браузере: без установки и без лишних программ — достаточно нажать на иконку.</div>
     <div class="tiles" id="appstiles"></div>
   </div>
 
   <div class="card" id="inst" hidden>
-    <div class="t"><span class="dot"></span><span data-i18n="home.app">App</span></div>
-    <div class="d" data-i18n="home.app.desc">This page installs on a phone like a normal app — with its own icon and no browser address bar.</div>
-    <button class="go" id="instbtn" type="button" data-i18n="home.install">Install on Android</button>
-    <p class="hint" id="insthint"><span data-i18n="home.install.hint1">Open the Chrome menu</span> <b>⋮</b>
-      <span data-i18n="home.install.hint2">and choose “Install app” (or “Add to Home screen”).</span></p>
+    <div class="t"><span class="dot"></span><span data-i18n="home.app">Приложение</span></div>
+    <div class="d" data-i18n="home.app.desc">Эта страница ставится на телефон как обычное приложение — со своей иконкой и без адресной строки браузера.</div>
+    <button class="go" id="instbtn" type="button" data-i18n="home.install">Установить на Android</button>
+    <p class="hint" id="insthint"><span data-i18n="home.install.hint1">Откройте меню Chrome</span> <b>⋮</b>
+      <span data-i18n="home.install.hint2">и выберите «Установить приложение» (или «Добавить на главный экран»).</span></p>
   </div>
 
   <!-- подвал сайта: GitHub, вход или аккаунт, авторство — рисует /ui/ui.js -->
@@ -195,7 +195,7 @@ a{color:var(--lnk)}
 
 <!-- отладка в углу: fps движка (фон и его параметры — в мини-приложении pagefx) -->
 <button class="dbgbtn" id="dbgbtn" type="button" aria-expanded="false" aria-controls="dbglist"
-  data-i18n-title="home.debug" data-i18n-aria="home.debug" title="Debug" aria-label="Debug">
+  data-i18n-title="home.debug" data-i18n-aria="home.debug" title="Отладка" aria-label="Отладка">
   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"
     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
     <path d="M8 9h8v5a4 4 0 0 1-8 0V9z"/><path d="M9.5 9V7a2.5 2.5 0 0 1 5 0v2"/>
@@ -203,7 +203,7 @@ a{color:var(--lnk)}
   </svg>
 </button>
 <div class="dbglist" id="dbglist" hidden>
-  <div class="row"><span data-i18n="home.debug.engine">Engine</span><b id="dbgfpsE">—</b></div>
+  <div class="row"><span data-i18n="home.debug.engine">Движок</span><b id="dbgfpsE">—</b></div>
 </div>
 
 <script>
