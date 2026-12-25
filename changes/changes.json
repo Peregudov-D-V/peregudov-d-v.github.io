@@ -1,9 +1,58 @@
 {
  "version": 1,
- "updated": "2026-12-23",
+ "updated": "2026-12-25",
  "note": "События журнала: даты сайта — из истории git, даты серверной и модельной части — по файлам на диске (в git их нет). Смысл, файлы и зависимости — вручную. Новое событие = новый объект в events (id, date, area, w, title/titleRu, note/noteRu, depends, files[].p/.k/.n/.nRu). k: add | edit | del | move. w: core (очень важное — меняет сам подход к разработке) | big (важное) | small (мелкое). depends: id событий, на которые это опирается.",
  "parts": ["apps/game-engine.json"],
  "events": [
+  {
+   "id": "home-fx-height-drag-field",
+   "date": "2026-12-25",
+   "area": "home",
+   "w": "big",
+   "title": "Background particles: hidden height coordinate, water-like scroll, height drag, arc return to home, adjustable field and chunk",
+   "titleRu": "Частицы фона: скрытая координата высоты, скролл как вода, сопротивление от высоты, возврат по дуге в дом, настраиваемые поле и чанк",
+   "note": "A particle now keeps its height as an honest coordinate (z channel, in pixels; 1 height unit = hPx px; on the bottom it is 0, during a burst it reaches tens of units and tends to 1 on the way home). Health and the rest timer moved to a third GPU state texture, so z no longer doubles as health. Scroll acts like a current: mainly vertical (scroll velocity pulls the particle down or up), plus a random horizontal kick; the pull is proportional to height, 0 on the bottom and capped at scrollK (0.5) at height 1 and above. A flying particle lives in screen coordinates (scroll does not carry it), a lying one sits on the field and moves with the page. Drag depends on height (dragGround on the bottom, dragAir above height 1): it works in every moving state, the particle slows down approaching the ground, and the old near-home friction is gone. On a burst the shard gets an impulse in three coordinates (x, y, height). Return: the particle rises toward height 1 while already moving in x and y (an arc), pull acceleration still falls with distance squared (capped by pullMax), the height target drops to 0 near home so it lands exactly into its own shard slot. The visible size grows slightly with height (growK). The debug panel gained scroll, drag ground/air, pull cap, rise, landing, rest min/max, height unit and size growth. Field size (step between particles, which sets the shard size and thus their count) and chunk size (cells per side of a chunk) are settings too: changing them rebuilds the GPU buffers under the new grid.",
+   "noteRu": "У частицы появилась честная координата высоты (канал z, в пикселях; 1 единица высоты = hPx px; на дне 0, при разлёте достигает десятков единиц, к 1 стремится на пути домой). Здоровье и таймер покоя переехали в третью float-текстуру состояния, так что z больше не совмещает здоровье. Скролл работает как течение: в основном по вертикали (скорость прокрутки тянет частицу) плюс случайный горизонтальный толчок; сила пропорциональна высоте — 0 на дне и до scrollK (0.5) на высоте 1 и выше. Летящая частица живёт в экранных координатах (скролл её не тащит), лежащая — на поле и едет вместе с полем (страницей). Сопротивление зависит от высоты (dragGround на дне, dragAir выше высоты 1): работает всегда, пока частица движется, при подходе к земле она замедляется, старое трение у дома убрано. При взрыве частице даётся импульс по трём координатам (x, y, высота). Возврат: частица поднимается к высоте 1 и сразу движется по x и y (по дуге), ускорение притяжения по-прежнему падает как 1/d² (с потолком pullMax), у дома цель высоты падает до 0 — частица приземляется точно в свой дом. Видимый размер растёт с высотой (growK). В отладке добавились скролл, сопротивление у земли/вверху, предел притяжения, подъём, посадка, покой min/max, единица высоты и рост размера. Размер поля (шаг между частицами, от него размер чешуйки и их число) и размер чанка (ячеек в стороне) тоже настройки: при их смене буферы на видеокарте пересобираются под новую сетку.",
+   "depends": ["home-fx-mini-app-phone"],
+   "files": [
+    {
+     "p": "mini-apps/apps/pagefx/app.js",
+     "k": "edit",
+     "n": "height state on a separate texture (health, rest timer), scroll and drag by height, three-axis burst impulse, arc return into the home slot, size from height, adjustable field and chunk with grid rebuild, new debug fields",
+     "nRu": "высота в отдельной текстуре состояния (здоровье, таймер покоя), скролл и сопротивление от высоты, импульс взрыва по трём координатам, возврат по дуге в свой дом, размер от высоты, настраиваемые поле и чанк с пересборкой сетки, новые поля отладки"
+    },
+    {
+     "p": "mini-apps/apps/pagefx/index.html",
+     "k": "edit",
+     "n": "new debug inputs (scroll, drag, pull cap, rise, landing, rest, height unit, size growth, field, chunk), friction field removed, app.js?v=1.1.0",
+     "nRu": "новые поля отладки (скролл, сопротивление, предел притяжения, подъём, посадка, покой, единица высоты, рост размера, поле, чанк), поле трения убрано, app.js?v=1.1.0"
+    },
+    {
+     "p": "mini-apps/apps/pagefx/strings.tsv",
+     "k": "edit",
+     "n": "labels for the new debug fields",
+     "nRu": "надписи новых полей отладки"
+    },
+    {
+     "p": "mini-apps/apps/pagefx/app.json",
+     "k": "edit",
+     "n": "version 1.1.0",
+     "nRu": "версия 1.1.0"
+    },
+    {
+     "p": "peregudov-d-v.github.io/index.html",
+     "k": "edit",
+     "n": "pagefx script loaded with ?v=1.1.0",
+     "nRu": "скрипт pagefx подключается с ?v=1.1.0"
+    },
+    {
+     "p": "mini-apps/README.md",
+     "k": "edit",
+     "n": "pagefx row: background parameters instead of eleven burst fields, scroll as a current",
+     "nRu": "строка pagefx: параметры фона вместо одиннадцати полей взрыва, скролл как течение"
+    }
+   ]
+  },
   {
    "id": "home-fx-mini-app-phone",
    "date": "2026-12-23",
