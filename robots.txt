@@ -1,0 +1,17 @@
+# robots.txt — правила обхода для поисковых роботов.
+# Адрес: https://peregudov-d-v.github.io/robots.txt
+#
+# Файл читается ТОЛЬКО из корня домена и один на все три папки сайта
+# (главная, AI-Human-Messenger, mini-apps) — они лежат на одном домене.
+
+User-agent: *
+Allow: /
+
+# Служебное — не для поиска: вход, личные настройки, админка.
+# (Страницы чата и мини-приложений открыты: им поиск нужен.)
+Disallow: /accounts/
+Disallow: /account/
+Disallow: /AI-Human-Messenger/admin.html
+
+# Карта сайта (собирает tools/make_sitemap.js; адрес указан и в Яндекс.Вебмастере)
+Sitemap: https://peregudov-d-v.github.io/sitemap.xml
