@@ -29,3 +29,4 @@ home.desc	Personal project page of Dmitry Peregudov: a browser game engine, loca
 home.debug	Debug	Отладка
 home.debug.engine	Engine	Движок
 home.debug.fps	fps	кадр/с
+home.engine.chip.ray	Ray tracing	Трассировка лучей
