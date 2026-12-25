@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title data-i18n="chg.title">Change journal</title>
-<meta name="description" content="Change journal of the site: events over time and over files.">
+<title data-i18n="chg.title">Журнал изменений</title>
+<meta name="description" content="Журнал изменений сайта: события по времени и по файлам.">
 <meta name="theme-color" content="#101317">
 <script src="/ui/ui.js" data-i18n="strings.tsv"></script>
 <style>/* ---------- палитра: тёмная (по умолчанию) и светлая ----------
@@ -173,8 +173,8 @@ h1{margin:0 0 6px;font-size:25px;letter-spacing:-.3px;line-height:1.25}
 <div class="wrap">
   <div class="top">
     <div class="l">
-      <h1 data-i18n="chg.title">Change journal</h1>
-      <p class="sub" data-i18n="chg.sub">Pick a file — the dates when it changed appear; pick a date — the files changed that day. A cell opens one change.</p>
+      <h1 data-i18n="chg.title">Журнал изменений</h1>
+      <p class="sub" data-i18n="chg.sub">Выберите файл — появятся даты, когда он менялся; выберите дату — появятся файлы, изменённые в тот день. Ячейка открывает одно изменение.</p>
     </div>
     <div class="who">
       <!-- шапка шаблона: логотип, тема, язык, аккаунт (рисует /ui/ui.js) -->
@@ -184,26 +184,26 @@ h1{margin:0 0 6px;font-size:25px;letter-spacing:-.3px;line-height:1.25}
 
   <div class="tools">
     <div class="legend">
-      <span class="lg"><i class="mk add"></i><span data-i18n="chg.kind.add">added</span></span>
-      <span class="lg"><i class="mk edit"></i><span data-i18n="chg.kind.edit">changed</span></span>
-      <span class="lg"><i class="mk del"></i><span data-i18n="chg.kind.del">removed</span></span>
-      <span class="lg"><i class="mk move"></i><span data-i18n="chg.kind.move">moved</span></span>
-      <span class="lg"><i class="wmk core"></i><span data-i18n="chg.imp.core">very important</span></span>
-      <span class="lg"><i class="wmk big"></i><span data-i18n="chg.imp.big">important</span></span>
-      <span class="lg"><i class="wmk"></i><span data-i18n="chg.imp.small">minor</span></span>
+      <span class="lg"><i class="mk add"></i><span data-i18n="chg.kind.add">добавлен</span></span>
+      <span class="lg"><i class="mk edit"></i><span data-i18n="chg.kind.edit">изменён</span></span>
+      <span class="lg"><i class="mk del"></i><span data-i18n="chg.kind.del">удалён</span></span>
+      <span class="lg"><i class="mk move"></i><span data-i18n="chg.kind.move">перенесён</span></span>
+      <span class="lg"><i class="wmk core"></i><span data-i18n="chg.imp.core">очень важное</span></span>
+      <span class="lg"><i class="wmk big"></i><span data-i18n="chg.imp.big">важное</span></span>
+      <span class="lg"><i class="wmk"></i><span data-i18n="chg.imp.small">мелкое</span></span>
     </div>
     <div class="acts">
       <div class="flt" id="flt">
-        <button class="seg on" type="button" data-f="all" data-i18n="chg.f.all">All</button>
-        <button class="seg" type="button" data-f="big" data-i18n="chg.f.big">Important</button>
-        <button class="seg" type="button" data-f="core" data-i18n="chg.f.core">Very important</button>
+        <button class="seg on" type="button" data-f="all" data-i18n="chg.f.all">Все</button>
+        <button class="seg" type="button" data-f="big" data-i18n="chg.f.big">Важные</button>
+        <button class="seg" type="button" data-f="core" data-i18n="chg.f.core">Очень важные</button>
       </div>
-      <button class="go ghost" type="button" id="bexp" data-i18n="chg.expand">Expand all</button>
-      <button class="go ghost" type="button" id="bcol" data-i18n="chg.collapse">Collapse all</button>
+      <button class="go ghost" type="button" id="bexp" data-i18n="chg.expand">Развернуть всё</button>
+      <button class="go ghost" type="button" id="bcol" data-i18n="chg.collapse">Свернуть всё</button>
     </div>
   </div>
 
-  <p class="sum" id="sum">loading events…</p>
+  <p class="sum" id="sum" data-i18n="chg.loading">загружаю события…</p>
 
   <nav class="crumbs" id="crumbs" hidden></nav>
   <p class="hint" id="hint" hidden></p>
