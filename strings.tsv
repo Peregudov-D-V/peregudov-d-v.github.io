@@ -1,11 +1,12 @@
 key	en	ru
-home.title	Dmitry Peregudov — project page	Перегудов Дмитрий Владимирович — страница проектов
+home.title	Dmitry Peregudov — browser graphics engine development	Перегудов Дмитрий Владимирович — разработка графического движка для браузера
 home.name	Dmitry Vladimirovich Peregudov	Перегудов Дмитрий Владимирович
-home.sub	Project page	Страница проектов
+home.sub	Browser graphics engine development	Разработка графического движка для браузера
 home.sec.projects	Projects	Проекты
 home.engine	Game engine	Игровой движок
 home.engine.desc	A browser graphics engine written from scratch on WebGPU: real-time ray tracing in WGSL shaders, analytic shapes and polygonal models with a BVH tree, a frame-cost model that decides how to split the scene, and four render passes that make one picture. Runs on a phone and on a monitor — no install, one click.	Графический движок для браузера, написанный с нуля на WebGPU: трассировка лучей в реальном времени в шейдерах WGSL, аналитические формы и полигональные модели с деревом BVH, модель цены кадра, которая сама решает, как делить сцену, и четыре прохода отрисовки, собираемые в одну картинку. Работает и на телефоне, и на мониторе — без установки, в один щелчок.
 home.engine.open	Open engine	Открыть движок
+home.engine.more	About the engine: how the WebGPU browser graphics engine is built	О разработке движка: как устроен графический движок на WebGPU
 home.engine.loading	Starting the engine…	Запуск движка…
 home.engine.failed	The engine did not start	Движок не запустился
 home.engine.retry	Try again	Повторить
@@ -25,7 +26,7 @@ home.state.down	server is not responding — turn on the PC («2. Server» windo
 home.enter	Sign in	Войти
 home.signed	signed in	вход выполнен
 home.acc.title	account settings	настройки аккаунта
-home.desc	Personal project page of Dmitry Peregudov: a browser game engine, local AI and Human Messenger, and mini apps.	Личная страница проектов Перегудова Дмитрия Владимировича: игровой движок для браузера, локальный AI and Human Messenger и мини-приложения.
+home.desc	Personal project page of Dmitry Peregudov: browser graphics engine development on WebGPU, local AI and Human Messenger, and mini apps.	Страница проектов Перегудова Дмитрия Владимировича: разработка графического движка для браузера на WebGPU, локальный AI and Human Messenger и мини-приложения.
 home.debug	Debug	Отладка
 home.debug.engine	Engine	Движок
 home.debug.fps	fps	кадр/с
