@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<title data-i18n="login.title">Sign in · AI and Human Messenger</title>
+<title data-i18n="login.title">Вход · AI and Human Messenger</title>
 <meta name="theme-color" content="#101317">
 <script src="/ui/ui.js" data-i18n="strings.tsv" data-account="0"></script>
 <style>/* ---------- палитра: тёмная (по умолчанию) и светлая ----------
@@ -64,30 +64,30 @@ button:disabled{opacity:.55;cursor:default}
 <body>
 <div class="card">
   <div class="head">
-    <h1 data-i18n="login.head">AI chat</h1>
+    <h1 data-i18n="login.head">AI-чат</h1>
     <!-- шапка шаблона: логотип, тема, язык (аккаунт на этой странице не нужен) -->
     <div class="uibar" data-ui="bar"></div>
   </div>
-  <div class="sub" data-i18n="login.sub">Sign in to AI and Human Messenger. The chat itself runs on a home PC.</div>
+  <div class="sub" data-i18n="login.sub">Вход в AI and Human Messenger. Сам чат работает на домашнем ПК.</div>
 
-  <div class="st"><span class="dot" id="dot"></span><span id="stext" data-i18n="login.checking">checking server…</span></div>
+  <div class="st"><span class="dot" id="dot"></span><span id="stext" data-i18n="login.checking">проверяю сервер…</span></div>
 
   <form id="f" autocomplete="on">
-    <label for="u" data-i18n="login.user">Name</label>
+    <label for="u" data-i18n="login.user">Имя</label>
     <input id="u" type="text" name="username" autocomplete="username" maxlength="24" autocapitalize="none" spellcheck="false">
-    <label for="p" data-i18n="login.pass">Password</label>
+    <label for="p" data-i18n="login.pass">Пароль</label>
     <input id="p" type="password" name="password" autocomplete="current-password">
-    <label class="rem"><input type="checkbox" id="rm" checked><span data-i18n="login.remember">remember this device</span></label>
-    <button id="go" type="submit" data-i18n="login.go">Sign in</button>
+    <label class="rem"><input type="checkbox" id="rm" checked><span data-i18n="login.remember">запомнить это устройство</span></label>
+    <button id="go" type="submit" data-i18n="login.go">Войти</button>
   </form>
 
   <div class="err" id="err"></div>
   <div class="ok" id="okmsg"></div>
 
   <div class="note">
-    <span data-i18n="login.note.signup">Only the server owner can create accounts — there is no sign-up here.</span><br>
-    <span data-i18n="login.note.off">If the server is off, this page says so: turn on the «2. Server» window on the PC.</span><br>
-    <a href="#" id="forget" style="display:none" data-i18n="login.forget">forget this device</a>
+    <span data-i18n="login.note.signup">Вход выдаёт владелец сервера — новых пользователей здесь не создают.</span><br>
+    <span data-i18n="login.note.off">Если сервер выключен, страница об этом скажет: включите окно «2. Сервер» на ПК.</span><br>
+    <a href="#" id="forget" style="display:none" data-i18n="login.forget">забыть это устройство</a>
   </div>
   <!-- подвал сайта: GitHub, вход или аккаунт, авторство — рисует /ui/ui.js -->
   <div data-ui="foot"></div>
