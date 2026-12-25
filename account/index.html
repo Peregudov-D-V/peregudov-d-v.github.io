@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101317">
-<title data-i18n="acc.title">Account · AI and Human Messenger</title>
+<title data-i18n="acc.title">Аккаунт · AI and Human Messenger</title>
 <script src="/ui/ui.js" data-i18n="strings.tsv" data-account="0"></script>
 <style>/* ---------- палитра: тёмная (по умолчанию) и светлая ----------
    Все цвета страницы берутся только отсюда; тему переключает атрибут
@@ -85,73 +85,73 @@ input:focus{border-color:var(--focus)}
 <body>
 <div class="wrap">
   <div class="head">
-    <h1 data-i18n="acc.head">Account settings</h1>
+    <h1 data-i18n="acc.head">Настройки аккаунта</h1>
     <!-- шапка шаблона: логотип, тема, язык (аккаунт на этой странице не нужен) -->
     <div class="uibar" data-ui="bar"></div>
-    <a href="../AI-Human-Messenger/" data-i18n="acc.back">← to chat</a>
+    <a href="../AI-Human-Messenger/" data-i18n="acc.back">← в чат</a>
   </div>
 
   <div class="card">
     <div class="who"><span class="dot" id="dot"></span><span class="nm" id="myname">…</span></div>
-    <div class="meta" id="mymeta" data-i18n="acc.searching">looking for server…</div>
+    <div class="meta" id="mymeta" data-i18n="acc.searching">ищу сервер…</div>
   </div>
 
   <div class="card">
-    <h2 data-i18n="acc.nick">Nickname</h2>
-    <p class="hint" data-i18n="acc.nick.hint">This is how other people see you in lists and dialogs. Chats and pictures move with the nickname.</p>
-    <label for="nname" data-i18n="acc.nick.new">New nickname</label>
+    <h2 data-i18n="acc.nick">Ник</h2>
+    <p class="hint" data-i18n="acc.nick.hint">Так вас видят другие люди в списках и диалогах. Чаты и картинки переедут вместе с ником.</p>
+    <label for="nname" data-i18n="acc.nick.new">Новый ник</label>
     <input id="nname" type="text" maxlength="24" autocomplete="nickname" spellcheck="false">
-    <div class="row"><button class="btn" id="bname" type="button" data-i18n="acc.nick.save">Save nickname</button></div>
+    <div class="row"><button class="btn" id="bname" type="button" data-i18n="acc.nick.save">Сохранить ник</button></div>
     <div class="st" id="nst"></div>
   </div>
 
   <div class="card">
-    <h2 data-i18n="acc.pass">Password</h2>
-    <p class="hint" data-i18n="acc.pass.hint">After a password change old sign-in links stop working and other devices ask to sign in again. This device stays in the chat.</p>
-    <label for="p1" data-i18n="acc.pass.new">New password</label>
+    <h2 data-i18n="acc.pass">Пароль</h2>
+    <p class="hint" data-i18n="acc.pass.hint">После смены пароля старые ссылки на вход перестанут работать, а другие устройства попросят войти заново. Это устройство останется в чате.</p>
+    <label for="p1" data-i18n="acc.pass.new">Новый пароль</label>
     <input id="p1" type="password" autocomplete="new-password" maxlength="64">
-    <label for="p2" data-i18n="acc.pass.repeat">Repeat password</label>
+    <label for="p2" data-i18n="acc.pass.repeat">Повторите пароль</label>
     <input id="p2" type="password" autocomplete="new-password" maxlength="64">
-    <div class="row"><button class="btn" id="bpass" type="button" data-i18n="acc.pass.save">Change password</button></div>
+    <div class="row"><button class="btn" id="bpass" type="button" data-i18n="acc.pass.save">Сменить пароль</button></div>
     <div class="st" id="pst"></div>
   </div>
 
   <div class="card">
-    <h2 data-i18n="acc.exit">Sign out</h2>
-    <p class="hint" data-i18n="acc.exit.hint">Sign out on this device. Other sign-ins stay.</p>
+    <h2 data-i18n="acc.exit">Выход</h2>
+    <p class="hint" data-i18n="acc.exit.hint">Выйти на этом устройстве. Остальные входы не затрагиваются.</p>
     <div class="row">
-      <button class="btn ghost" id="blogout" type="button" data-i18n="acc.exit.go">Sign out</button>
+      <button class="btn ghost" id="blogout" type="button" data-i18n="acc.exit.go">Выйти</button>
     </div>
     <div class="st" id="lst"></div>
   </div>
 
   <div class="card">
-    <h2 data-i18n="acc.del">Delete account</h2>
-    <p class="hint" id="delhint" data-i18n="acc.del.hint">The account and sign-ins are deleted for good. Dialogs go to the server recycle bin (data\trash) — only the PC owner can bring them back.</p>
-    <div class="row"><button class="btn danger" id="bdelopen" type="button" data-i18n="acc.del.go">Delete account</button></div>
+    <h2 data-i18n="acc.del">Удаление аккаунта</h2>
+    <p class="hint" id="delhint" data-i18n="acc.del.hint">Аккаунт и входы удаляются навсегда. Диалоги уедут в корзину на сервере (data\trash) — вернуть их сможет владелец ПК.</p>
+    <div class="row"><button class="btn danger" id="bdelopen" type="button" data-i18n="acc.del.go">Удалить учётную запись</button></div>
     <div id="del">
-      <label for="dp" data-i18n="acc.del.pass">Password to confirm</label>
+      <label for="dp" data-i18n="acc.del.pass">Пароль для подтверждения</label>
       <input id="dp" type="password" autocomplete="current-password" maxlength="64">
       <div class="row">
-        <button class="btn danger" id="bdel" type="button" data-i18n="acc.del.forever">Delete for good</button>
-        <button class="btn ghost" id="bdelcancel" type="button" data-i18n="acc.cancel">Cancel</button>
+        <button class="btn danger" id="bdel" type="button" data-i18n="acc.del.forever">Удалить навсегда</button>
+        <button class="btn ghost" id="bdelcancel" type="button" data-i18n="acc.cancel">Отмена</button>
       </div>
     </div>
     <div class="st" id="dst"></div>
   </div>
 
   <div class="note">
-    <span data-i18n="acc.foot">Only the server owner can issue a sign-in link and the account type — those buttons are not here.</span><br>
-    <a href="../AI-Human-Messenger/" data-i18n="acc.foot.back">back to chat</a>
+    <span data-i18n="acc.foot">Ссылку на вход и тип учётной записи может выдать только владелец сервера — здесь этих кнопок нет.</span><br>
+    <a href="../AI-Human-Messenger/" data-i18n="acc.foot.back">вернуться в чат</a>
   </div>
   <!-- подвал сайта: GitHub, вход или аккаунт, авторство — рисует /ui/ui.js -->
   <div data-ui="foot"></div>
 </div>
 
 <div id="login"><div class="bx">
-  <h2 data-i18n="acc.login.need">Sign in needed</h2>
-  <p id="lmsg" data-i18n="acc.login.msg">Settings open after sign-in — just like the chat.</p>
-  <a class="btn" id="lgo" href="../accounts/" data-i18n="acc.login.go">Sign in</a>
+  <h2 data-i18n="acc.login.need">Нужен вход</h2>
+  <p id="lmsg" data-i18n="acc.login.msg">Настройки открываются после входа — как и сам чат.</p>
+  <a class="btn" id="lgo" href="../accounts/" data-i18n="acc.login.go">Войти</a>
   <div class="st" id="lerr"></div>
 </div></div>
 
