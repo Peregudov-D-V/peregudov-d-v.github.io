@@ -3,10 +3,61 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title data-i18n="home.title">Перегудов Дмитрий Владимирович — страница проектов</title>
-<meta name="description" content="Личная страница проектов Перегудова Дмитрия Владимировича: игровой движок для браузера, локальный AI and Human Messenger и мини-приложения.">
+<title data-i18n="home.title">Перегудов Дмитрий Владимирович — разработка графического движка для браузера</title>
+<meta name="description" content="Перегудов Дмитрий Владимирович — разработка графического движка для браузера на WebGPU: трассировка лучей в шейдерах WGSL, аналитические формы и полигональные модели с деревом BVH. Локальный ИИ-чат AI and Human Messenger и мини-приложения.">
+<meta name="author" content="Перегудов Дмитрий Владимирович">
+<meta name="keywords" content="Перегудов Дмитрий Владимирович, Дмитрий Перегудов, разработка графического движка, графический движок для браузера, игровой движок, WebGPU, WGSL, трассировка лучей, шейдеры, BVH">
+<link rel="canonical" href="https://peregudov-d-v.github.io/">
+<!-- как страницу видят соцсети и мессенджеры (Open Graph) -->
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:site_name" content="Перегудов Дмитрий Владимирович">
+<meta property="og:title" content="Перегудов Дмитрий Владимирович — разработка графического движка для браузера">
+<meta property="og:description" content="Графический движок для браузера на WebGPU: трассировка лучей в шейдерах WGSL, аналитические формы и полигональные модели с деревом BVH. Плюс локальный ИИ-чат и мини-приложения.">
+<meta property="og:url" content="https://peregudov-d-v.github.io/">
+<meta property="og:image" content="https://peregudov-d-v.github.io/icon-512.png">
+<meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#101317">
 <script src="/ui/ui.js" data-i18n="strings.tsv"></script>
+<!-- разметка для поисковиков (schema.org): человек, сайт и страница-профиль -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://peregudov-d-v.github.io/#person",
+      "name": "Перегудов Дмитрий Владимирович",
+      "alternateName": ["Дмитрий Перегудов", "Перегудов Дмитрий", "Dmitry Peregudov"],
+      "url": "https://peregudov-d-v.github.io/",
+      "image": "https://peregudov-d-v.github.io/icon-512.png",
+      "jobTitle": "Разработчик графического движка для браузера",
+      "description": "Разработка графического движка для браузера на WebGPU: трассировка лучей в шейдерах WGSL, аналитические формы и полигональные модели с деревом BVH. Автор проектов AI and Human Messenger и «Мини-приложения».",
+      "knowsAbout": ["разработка графического движка", "графический движок для браузера", "игровой движок", "WebGPU", "WGSL", "трассировка лучей", "шейдеры", "дерево BVH"],
+      "sameAs": ["https://github.com/Peregudov-D-V"]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://peregudov-d-v.github.io/#site",
+      "url": "https://peregudov-d-v.github.io/",
+      "name": "Перегудов Дмитрий Владимирович — разработка графического движка для браузера",
+      "inLanguage": "ru",
+      "author": { "@id": "https://peregudov-d-v.github.io/#person" },
+      "publisher": { "@id": "https://peregudov-d-v.github.io/#person" }
+    },
+    {
+      "@type": "ProfilePage",
+      "@id": "https://peregudov-d-v.github.io/#page",
+      "url": "https://peregudov-d-v.github.io/",
+      "name": "Перегудов Дмитрий Владимирович — разработка графического движка для браузера",
+      "description": "Личная страница проектов Перегудова Дмитрия Владимировича: графический движок для браузера на WebGPU, локальный ИИ-чат AI and Human Messenger и мини-приложения.",
+      "inLanguage": "ru",
+      "isPartOf": { "@id": "https://peregudov-d-v.github.io/#site" },
+      "mainEntity": { "@id": "https://peregudov-d-v.github.io/#person" }
+    }
+  ]
+}
+</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
 <link rel="icon" href="favicon.ico" sizes="32x32">
@@ -119,6 +170,8 @@ html[data-theme="light"] .pfx{opacity:.24}
   padding:3px 9px;border-radius:999px;color:var(--eng-tx2);background:rgba(10,14,20,.55);
   border:1px solid rgba(255,255,255,.12)}
 a{color:var(--lnk)}
+/* ссылка под карточкой движка на раздел о его разработке */
+.more{margin:-4px 0 14px;font-size:13.5px}
 /* значок отладки в углу экрана: круглая кнопка и список под ней (только fps движка;
    фон и его параметры — в мини-приложении pagefx) */
 .dbgbtn{position:fixed;right:14px;bottom:14px;z-index:30;width:36px;height:36px;padding:0;border-radius:50%;
@@ -141,7 +194,7 @@ a{color:var(--lnk)}
   <div class="top">
     <div class="l">
       <h1 data-i18n="home.name">Перегудов Дмитрий Владимирович</h1>
-      <p class="role" data-i18n="home.sub">Страница проектов</p>
+      <p class="role" data-i18n="home.sub">Разработка графического движка для браузера</p>
     </div>
     <div class="who">
       <!-- шапка шаблона: логотип, тема, язык, аккаунт (рисует /ui/ui.js) -->
@@ -168,6 +221,7 @@ a{color:var(--lnk)}
       <span class="go" data-i18n="home.engine.open">Открыть движок</span>
     </div>
   </a>
+  <p class="more"><a href="engine/" data-i18n="home.engine.more">О разработке движка: как устроен графический движок на WebGPU</a></p>
 
   <div class="card" id="admincard" hidden>
     <div class="t"><span class="dot"></span><span data-i18n="home.admin">Админка</span></div>
