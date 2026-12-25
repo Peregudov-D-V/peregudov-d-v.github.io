@@ -1,9 +1,28 @@
 {
  "version": 1,
- "updated": "2026-12-25",
+ "updated": "2026-12-26",
  "note": "События журнала: даты сайта — из истории git, даты серверной и модельной части — по файлам на диске (в git их нет). Смысл, файлы и зависимости — вручную. Новое событие = новый объект в events (id, date, area, w, title/titleRu, note/noteRu, depends, files[].p/.k/.n/.nRu). k: add | edit | del | move. w: core (очень важное — меняет сам подход к разработке) | big (важное) | small (мелкое). depends: id событий, на которые это опирается.",
  "parts": ["apps/game-engine.json"],
  "events": [
+  {
+   "id": "home-fx-baked-noise-load",
+   "date": "2026-12-26",
+   "area": "home",
+   "w": "big",
+   "title": "Page background: baked graphite noise, mask only for physics, honest GPU time and load test",
+   "titleRu": "Фон страницы: запечённый шум графита, маска только для физики, честное время GPU и тест нагрузки",
+   "note": "The grey graphite with cracks was the heaviest part of the frame: about a dozen fbm layers plus Voronoi cracks per pixel every frame, while the pattern itself is static and only scrolls. It is now baked once into a tileable texture (period 1 = screen height; all noise frequencies are whole numbers of cells per period and Voronoi wraps with mod, so REPEAT has no seam), sampled in the scene shader by one lookup. Baking runs at start, after a resize/DPR/buffer change and on request (PageFx.bake()); settings that do not change the noise (field/cells) do not re-bake it. The debug panel got an honest GPU time row (EXT_disjoint_timer_query_webgl2: ms per frame and share of the frame) and a Load, % field that scales the internal buffer area for stress tests: measured on a GTX 1050 Ti the whole background now costs about 0.9-1.2 ms per frame (5-7% of a 60 fps frame) and does not drop below about 0.7 ms even at 2-10% load (timer floor plus particles independent of buffer size). The interface mask is no longer used in the scene: the background is drawn continuously under the UI, so the places where the mask lagged or missed elements are no longer visible. The mask stays only for physics: a flying particle bounces off interface elements as off a wall, a lying or returning one under the UI is not simulated (its state is frozen), and the chunk readiness check ignores particles hidden under the UI so a chunk can still switch off.",
+   "noteRu": "Серый графит с трещинами был самой тяжёлой частью кадра: около десятка слоёв fbm плюс клетки Вороного на каждый пиксель каждый кадр, хотя сам рисунок статичен и только едет со скроллом. Теперь он запекается один раз в бесшовную текстуру (период 1 = высота экрана; все частоты шума — целое число клеток на период, Вороной заворачивается через mod, поэтому REPEAT без шва) и берётся в шейдере сцены одной выборкой. Запекание идёт при старте, после изменения размера окна/DPR/буфера и по запросу (PageFx.bake()); настройки частиц, не меняющие шум (поле/чанк), его не перезапекают. В отладке появились честное время GPU (EXT_disjoint_timer_query_webgl2: мс на кадр и доля кадра) и поле «Нагрузка, %», масштабирующее площадь внутреннего буфера для стресс-теста: на GTX 1050 Ti весь фон теперь стоит около 0.9–1.2 мс на кадр (5–7% кадра 60 fps) и не опускается ниже ~0.7 мс даже при нагрузке 2–10% (пол таймера плюс частицы, не зависящие от размера буфера). Маска интерфейса больше не участвует в сцене: фон рисуется сплошным под интерфейсом, поэтому места, где маска отставала или не попадала в элементы, не видны. Маска осталась только физике: летящая частица отскакивает от элементов интерфейса как от стены, лежащая или возвращающаяся под интерфейсом не считается (её состояние замирает), а проверка готовности чанка не держит участок из-за спрятанных частиц.",
+   "depends": ["home-fx-height-drag-field"],
+   "files": [
+    {"p": "mini-apps/apps/pagefx/app.js", "k": "edit", "n": "periodic noise and FS_BAKE (graphite with cracks baked into a REPEAT texture with mips, re-baked on resize/DPR/load and via PageFx.bake()); scene shader without the mask; physics: mask as a wall, particles under the UI not simulated, chunk status ignores hidden particles; GPU time via EXT_disjoint_timer_query_webgl2 and load setting in the debug panel", "nRu": "периодичный шум и FS_BAKE (графит с трещинами запекается в REPEAT-текстуру с мипами, перезапек при ресайзе/DPR/нагрузке и через PageFx.bake()); шейдер сцены без маски; физика: маска как стена, частицы под интерфейсом не считаются, проверка чанка игнорирует спрятанные частицы; время GPU через EXT_disjoint_timer_query_webgl2 и поле нагрузки в отладке"},
+    {"p": "mini-apps/apps/pagefx/index.html", "k": "edit", "n": "GPU time row and load field in the debug panel, app.js?v=1.1.1", "nRu": "строка времени GPU и поле нагрузки в панели отладки, app.js?v=1.1.1"},
+    {"p": "mini-apps/apps/pagefx/strings.tsv", "k": "edit", "n": "labels for the GPU row, milliseconds and load", "nRu": "надписи строки GPU, миллисекунд и нагрузки"},
+    {"p": "mini-apps/apps/pagefx/app.json", "k": "edit", "n": "version 1.1.1", "nRu": "версия 1.1.1"},
+    {"p": "peregudov-d-v.github.io/index.html", "k": "edit", "n": "pagefx script loaded with ?v=1.1.1", "nRu": "скрипт pagefx подключается с ?v=1.1.1"},
+    {"p": "mini-apps/README.md", "k": "edit", "n": "pagefx row: baked noise, mask only for physics, GPU time and load in the debug panel", "nRu": "строка pagefx: запечённый шум, маска только для физики, время GPU и нагрузка в отладке"}
+   ]
+  },
   {
    "id": "home-fx-height-drag-field",
    "date": "2026-12-25",
